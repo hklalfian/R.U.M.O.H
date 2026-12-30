@@ -94,7 +94,7 @@ export default function HomePage() {
               <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
                 <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="text-xs font-semibold text-brass">Contoh data di prototipe ini</p>
+                    <p className="text-xs font-semibold text-brass">Listing pilihan hari ini</p>
                     <h2 className="mt-0.5 text-xl font-semibold">{featured.name}</h2>
                     <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
                       <IconPin size={15} /> {featured.gampong}, {featured.city}
@@ -116,7 +116,7 @@ export default function HomePage() {
                 </div>
               </div>
               <p className="mt-2 text-xs text-muted">
-                Data contoh, tersimpan di peramban Anda. Mulai {propertyPriceLine(featured)}.
+                Tersimpan di database. Mulai {propertyPriceLine(featured)}.
               </p>
             </div>
           ) : null}
@@ -219,7 +219,7 @@ export default function HomePage() {
                 Masuk portal pemilik
               </Link>
               <Link href="/tentang" className="btn btn-outline no-underline">
-                Baca batasan prototipe
+                Baca batasan data
               </Link>
             </div>
           </div>

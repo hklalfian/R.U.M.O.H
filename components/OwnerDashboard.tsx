@@ -14,7 +14,7 @@ import { useStore } from "@/lib/store";
 import type { Property, Unit } from "@/lib/types";
 
 export function OwnerDashboard() {
-  const { state, updateProperty, removeProperty, resolveReport, resetDemo } = useStore();
+  const { state, hydrated, loadError, updateProperty, removeProperty, resolveReport, resetDemo } = useStore();
   const today = todayISO();
   const [propDialog, setPropDialog] = useState<{ open: boolean; edit?: Property | null }>({ open: false });
   const [occDialog, setOccDialog] = useState<{ open: boolean; property: Property | null; unit: Unit | null }>({ open: false, property: null, unit: null });
@@ -51,7 +51,19 @@ export function OwnerDashboard() {
         </button>
       </header>
 
-      {state.properties.length === 0 ? (
+      {!hydrated ? (
+        <div className="mt-8 space-y-3" aria-label="Memuat data properti">
+          <p className="text-sm text-muted">Memuat data pemilik dari database...</p>
+          {[0, 1].map((i) => (
+            <div key={i} className="h-48 animate-pulse rounded-xl border border-line bg-surface" />
+          ))}
+        </div>
+      ) : loadError ? (
+        <div role="alert" className="mt-8 rounded-xl border border-line bg-surface p-6">
+          <h2 className="text-lg font-semibold">Data pemilik tidak bisa dimuat.</h2>
+          <p className="mt-1 text-sm text-muted">{loadError}</p>
+        </div>
+      ) : state.properties.length === 0 ? (
         <div className="mt-8 rounded-xl border border-dashed border-line bg-surface p-6">
           <h2 className="text-lg font-semibold">Belum ada properti di portal ini.</h2>
           <p className="mt-1 text-sm text-muted">Tambahkan satu bangunan, generate kamar massal, lalu bagikan tautan brosur ketersediaannya.</p>
@@ -227,15 +239,15 @@ export function OwnerDashboard() {
       )}
 
       <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-        <p className="text-xs text-muted">Data contoh tersimpan di peramban ini saja. Tidak ada akun atau database.</p>
+        <p className="text-xs text-muted">Data tersimpan di database Neon lewat Vercel. Belum ada akun atau pembayaran.</p>
         <button
           type="button"
           className="btn btn-ghost btn-sm"
           onClick={() => {
-            if (window.confirm("Kembalikan semua data contoh ke kondisi awal? Perubahan Anda akan hilang.")) resetDemo();
+            if (window.confirm("Kembalikan semua data ke keadaan awal? Perubahan Anda akan hilang.")) resetDemo();
           }}
         >
-          Kembalikan data contoh
+          Kembalikan data awal
         </button>
       </div>
 
@@ -263,7 +275,7 @@ export function OwnerDashboard() {
       ) : null}
       <Dialog open={Boolean(confirmDelete)} onClose={() => setConfirmDelete(null)} title="Hapus properti?">
         <p className="text-sm text-muted">
-          {confirmDelete ? `"${confirmDelete.name}" beserta ${confirmDelete.units.length} unit dan catatannya akan dihapus dari prototipe ini. Tindakan ini tidak bisa dibatalkan.` : ""}
+          {confirmDelete ? `"${confirmDelete.name}" beserta ${confirmDelete.units.length} unit dan catatannya akan dihapus dari database. Tindakan ini tidak bisa dibatalkan.` : ""}
         </p>
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           <button type="button" className="btn btn-outline" onClick={() => setConfirmDelete(null)}>

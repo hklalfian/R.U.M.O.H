@@ -133,7 +133,8 @@ export function UnitMap({ property, day, range, selectedUnitId, onSelect, varian
   );
 }
 
-export function StatusLegend({ property, day, range }: { property: Property; day: string; range?: { start: string; end: string } }) {
+export function StatusLegend({ property, day, range }: { property?: Property | null; day: string; range?: { start: string; end: string } }) {
+  if (!property) return null;
   const counts: Record<string, number> = {};
   for (const unit of property.units) {
     if (!unit.published) continue;

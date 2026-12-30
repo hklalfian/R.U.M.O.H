@@ -81,11 +81,11 @@ export function InquiryDialog({ open, onClose, propertyId, propertyName, unitNum
       {done ? (
         <div className="space-y-4">
           <p className="flex items-center gap-2 font-semibold text-green">
-            <IconCheck size={20} /> Pertanyaan Anda tercatat di prototipe ini.
+            <IconCheck size={20} /> Pertanyaan Anda sudah tersimpan.
           </p>
           <p className="text-sm text-muted">
-            Di versi produksi, pesan ini akan diteruskan ke pemilik {propertyName}
-            {unitNumber ? ` untuk kamar ${unitNumber}` : ""} lewat WhatsApp atau kotak masuk portal pemilik. Prototipe ini tidak mengirim pesan keluar.
+            Pesan ini masuk ke kotak masuk portal pemilik {propertyName}
+            {unitNumber ? ` untuk kamar ${unitNumber}` : ""}. R.U.M.O.H tidak mengirim pesan keluar ke WhatsApp Anda.
           </p>
           <div className="flex justify-end">
             <button type="button" className="btn btn-green" onClick={resetAndClose}>
@@ -251,7 +251,7 @@ export function ReportDialog({ open, onClose, propertyId, propertyName, unitNumb
             <IconCheck size={20} /> Terima kasih, laporan Anda tercatat.
           </p>
           <p className="text-sm text-muted">
-            Di versi produksi, laporan ini masuk ke antrean pemeriksaan admin dan portal pemilik {propertyName}. Prototipe menyimpannya di peramban ini saja.
+            Laporan ini masuk ke daftar pemeriksaan di portal pemilik {propertyName} dan tersimpan di database.
           </p>
           <div className="flex justify-end">
             <button type="button" className="btn btn-green" onClick={onClose}>

@@ -70,7 +70,7 @@ export default function CariPage() {
 function SearchView() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { state, hydrated, resetDemo } = useStore();
+  const { state, hydrated, loadError, resetDemo } = useStore();
   const today = useMemo(() => todayISO(), []);
   const [filters, setFilters] = useState<SearchFilters>(() => filtersFromParams(searchParams));
   const [sort, setSort] = useState<"relevan" | "termurah" | "tersedia" | "terbaru">("relevan");
@@ -265,7 +265,7 @@ function SearchView() {
         <section aria-label="Hasil pencarian" className="min-w-0">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted" role="status" aria-live="polite">
-              {!hydrated ? "Memuat data..." : failed ? "Gagal membaca data" : `${sorted.length} listing cocok`}
+              {!hydrated ? "Memuat data..." : failed || loadError ? "Gagal membaca data" : `${sorted.length} listing cocok`}
             </p>
             <div className="flex items-center gap-2">
               <label htmlFor="sort" className="text-sm font-medium">
@@ -282,24 +282,24 @@ function SearchView() {
 
           {!hydrated ? (
             <div className="space-y-3" aria-label="Memuat daftar listing">
-              <p className="text-sm text-muted">Memuat data contoh dari peramban ini...</p>
+              <p className="text-sm text-muted">Memuat data dari database...</p>
               {[0, 1, 2].map((i) => (
                 <div key={i} className="h-40 animate-pulse rounded-xl border border-line bg-surface" />
               ))}
             </div>
-          ) : failed ? (
+          ) : failed || loadError ? (
             <div role="alert" className="rounded-xl border border-line bg-surface p-6">
-              <h2 className="text-lg font-semibold">Data contoh di peramban ini tidak bisa dibaca.</h2>
-              <p className="mt-1 text-sm text-muted">Biasanya karena tersimpan dari versi lama. Kembalikan ke data contoh awal untuk melanjutkan.</p>
+              <h2 className="text-lg font-semibold">Data listing tidak bisa dimuat.</h2>
+              <p className="mt-1 text-sm text-muted">{loadError ?? "Terjadi kesalahan saat membaca data."} Coba muat ulang halaman, atau kembalikan ke data awal.</p>
               <button type="button" className="btn btn-green mt-4" onClick={resetDemo}>
-                Kembalikan data contoh
+                Kembalikan data awal
               </button>
             </div>
           ) : sorted.length === 0 ? (
             <div className="rounded-xl border border-dashed border-line bg-surface p-6 sm:p-8">
               <h2 className="text-lg font-semibold">Belum ada listing yang cocok dengan filter ini.</h2>
               <p className="mt-1 text-sm text-muted">
-                Coba longgarkan harga, hapus satu fasilitas, atau pilih lokasi Semua lokasi. Data contoh saat ini berisi {state.properties.length} listing di Banda Aceh, Aceh Besar, dan Sabang.
+                Coba longgarkan harga, hapus satu fasilitas, atau pilih lokasi Semua lokasi. Saat ini ada {state.properties.length} listing di database.
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button

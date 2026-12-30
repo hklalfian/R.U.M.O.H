@@ -32,7 +32,7 @@ const SYARIAH_NOTE =
 
 export default function PropertyDetailPage() {
   const params = useParams<{ slug: string }>();
-  const { state, hydrated } = useStore();
+  const { state, hydrated, loadError } = useStore();
   const today = useMemo(() => todayISO(), []);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [checkIn, setCheckIn] = useState(addDays(today, 0));
@@ -47,6 +47,14 @@ export default function PropertyDetailPage() {
     return (
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         <p className="text-sm text-muted">Memuat detail rumoh...</p>
+      </div>
+    );
+  }
+  if (loadError) {
+    return (
+      <div role="alert" className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <h1 className="text-xl font-semibold">Detail rumoh tidak bisa dimuat.</h1>
+        <p className="mt-1 text-sm text-muted">{loadError}</p>
       </div>
     );
   }
@@ -200,7 +208,7 @@ function PropertyDetail({
             ) : null}
             <div className="flex justify-between gap-3">
               <dt className="text-muted">Data</dt>
-              <dd className="text-right font-medium">Contoh di prototipe</dd>
+              <dd className="text-right font-medium">Database Neon</dd>
             </div>
           </dl>
           <div className="mt-4 flex flex-col gap-2">
@@ -215,7 +223,7 @@ function PropertyDetail({
             </button>
           </div>
           <p className="mt-3 text-xs text-muted">
-            Tautan WhatsApp membuka aplikasi Anda dengan pesan yang sudah diisi. Prototipe tidak mengirim pesan sendiri.
+            Tautan WhatsApp membuka aplikasi Anda dengan pesan yang sudah diisi. R.U.M.O.H tidak mengirim pesan sendiri.
           </p>
         </aside>
       </header>

@@ -41,9 +41,9 @@ export function Footer() {
           </ul>
         </nav>
         <div>
-          <h2 className="font-sans text-sm font-semibold text-surface">Catatan prototipe</h2>
+          <h2 className="font-sans text-sm font-semibold text-surface">Catatan data</h2>
           <p className="mt-3 text-sm text-green-tint">
-            Semua data di sini adalah data contoh yang tersimpan di peramban Anda. Belum ada database, akun, atau pembayaran sungguhan.
+            Listing dan catatan pemilik tersimpan di database. Belum ada akun, verifikasi penyewa, atau pembayaran sungguhan.
           </p>
         </div>
       </div>

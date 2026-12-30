@@ -8,7 +8,7 @@ import { buildGampongSummaries } from "@/lib/gampong";
 import { useStore } from "@/lib/store";
 
 export default function GampongPage() {
-  const { state, hydrated } = useStore();
+  const { state, hydrated, loadError } = useStore();
   const today = useMemo(() => todayISO(), []);
   const summaries = useMemo(() => buildGampongSummaries(state.properties, today), [state.properties, today]);
 
@@ -22,7 +22,12 @@ export default function GampongPage() {
       </header>
 
       {!hydrated ? (
-        <p className="mt-8 text-sm text-muted">Memuat daftar gampong dari data contoh...</p>
+        <p className="mt-8 text-sm text-muted">Memuat daftar gampong...</p>
+      ) : loadError ? (
+        <div role="alert" className="mt-8 rounded-xl border border-line bg-surface p-6">
+          <h2 className="text-lg font-semibold">Daftar gampong tidak bisa dimuat.</h2>
+          <p className="mt-1 text-sm text-muted">{loadError}</p>
+        </div>
       ) : summaries.length === 0 ? (
         <div className="mt-8 rounded-xl border border-dashed border-line bg-surface p-6">
           <h2 className="text-lg font-semibold">Belum ada gampong yang tercatat.</h2>

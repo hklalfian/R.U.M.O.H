@@ -54,10 +54,3 @@ export function SyariahBadges({ flags }: { flags: string[] }) {
   );
 }
 
-export function DemoDataTag() {
-  return (
-    <span className="inline-flex items-center rounded border border-brass-line bg-surface px-2 py-0.5 text-xs font-semibold text-brass">
-      Data contoh
-    </span>
-  );
-}

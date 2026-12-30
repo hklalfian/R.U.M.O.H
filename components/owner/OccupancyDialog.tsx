@@ -143,7 +143,7 @@ export function OccupancyDialog({ open, onClose, property, unit, existing = null
         <div className="space-y-4">
           <p className="font-semibold text-green">Status publik kamar {unit.number} sudah dihitung ulang dari catatan ini.</p>
           <p className="text-sm text-muted">
-            Data penyewa hanya tersimpan di portal pemilik dan peramban ini. Halaman publik hanya menampilkan status dan tanggal tersedia berikutnya.
+            Data penyewa hanya tersedia di portal pemilik. Halaman publik hanya menampilkan status dan tanggal tersedia berikutnya.
           </p>
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" className="btn btn-outline" onClick={() => setSaved(false)}>

@@ -1,27 +1,12 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { seedState, type AppState } from "./seed";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { todayISO } from "./date";
+import type { AppState } from "./seed";
 import type { AvailabilityReport, Inquiry, Property } from "./types";
 
-const STORAGE_KEY = "rumoh.state.v1";
-
-function readStored(): AppState | null {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<AppState>;
-    if (!parsed || !Array.isArray(parsed.properties) || parsed.properties.length === 0) return null;
-    return {
-      properties: parsed.properties as Property[],
-      inquiries: Array.isArray(parsed.inquiries) ? parsed.inquiries : [],
-      reports: Array.isArray(parsed.reports) ? parsed.reports : [],
-    };
-  } catch {
-    return null;
-  }
-}
+const EMPTY_STATE: AppState = { properties: [], inquiries: [], reports: [] };
 
 export function newId(prefix: string): string {
   const rand = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
@@ -31,6 +16,7 @@ export function newId(prefix: string): string {
 interface StoreValue {
   state: AppState;
   hydrated: boolean;
+  loadError: string | null;
   updateProperty: (id: string, updater: (property: Property) => Property) => void;
   addProperty: (property: Property) => void;
   removeProperty: (id: string) => void;
@@ -42,68 +28,170 @@ interface StoreValue {
 
 const StoreContext = createContext<StoreValue | null>(null);
 
+function isOwnerPath(pathname: string | null): boolean {
+  return pathname === "/pemilik" || (pathname?.startsWith("/pemilik/") ?? false);
+}
+
+function errorFromPayload(data: unknown, fallback: string): string {
+  if (!data || typeof data !== "object" || !("error" in data)) return fallback;
+  const message = data.error;
+  return typeof message === "string" && message.length > 0 ? message : fallback;
+}
+
+function hasProperties(data: unknown): data is AppState {
+  return Boolean(data && typeof data === "object" && "properties" in data && Array.isArray(data.properties));
+}
+
+function isOkPayload(data: unknown): boolean {
+  return Boolean(data && typeof data === "object" && "ok" in data && data.ok === true);
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AppState>(() => seedState());
+  const pathname = usePathname();
+  const isOwner = isOwnerPath(pathname);
+  const ownerRef = useRef(isOwner);
+  const stateRef = useRef<AppState>(EMPTY_STATE);
+  const [state, setState] = useState<AppState>(EMPTY_STATE);
   const [hydrated, setHydrated] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    const stored = readStored();
-    if (stored) setState(stored);
-    setHydrated(true);
-  }, []);
+    ownerRef.current = isOwner;
+  }, [isOwner]);
 
-  useEffect(() => {
-    if (!hydrated) return;
+  const load = useCallback(async (owner: boolean) => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Private mode or storage quota: the prototype keeps working in memory.
+      const res = await fetch(owner ? "/api/owner/state" : "/api/state", { cache: "no-store" });
+      const data: unknown = await res.json().catch(() => null);
+      if (!res.ok || !hasProperties(data)) {
+        throw new Error(errorFromPayload(data, "Gagal memuat data."));
+      }
+      const incoming = data;
+      const next: AppState = {
+        properties: incoming.properties,
+        inquiries: Array.isArray(incoming.inquiries) ? incoming.inquiries : [],
+        reports: Array.isArray(incoming.reports) ? incoming.reports : [],
+      };
+      stateRef.current = next;
+      setState(next);
+      setLoadError(null);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Gagal memuat data.");
+    } finally {
+      setHydrated(true);
     }
-  }, [state, hydrated]);
-
-  const updateProperty = useCallback((id: string, updater: (property: Property) => Property) => {
-    setState((prev) => ({
-      ...prev,
-      properties: prev.properties.map((p) => (p.id === id ? updater(p) : p)),
-    }));
   }, []);
 
-  const addProperty = useCallback((property: Property) => {
-    setState((prev) => ({ ...prev, properties: [property, ...prev.properties] }));
-  }, []);
+  useEffect(() => {
+    setHydrated(false);
+    void load(isOwner);
+  }, [isOwner, load]);
 
-  const removeProperty = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      properties: prev.properties.filter((p) => p.id !== id),
-      inquiries: prev.inquiries.filter((i) => i.propertyId !== id),
-      reports: prev.reports.filter((r) => r.propertyId !== id),
-    }));
-  }, []);
+  const post = useCallback(
+    async (body: Record<string, unknown>) => {
+      try {
+        const res = await fetch("/api/actions", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data: unknown = await res.json().catch(() => null);
+        if (!res.ok || !isOkPayload(data)) {
+          throw new Error(errorFromPayload(data, "Gagal menyimpan perubahan."));
+        }
+        setLoadError(null);
+        await load(ownerRef.current);
+      } catch (error) {
+        setLoadError(error instanceof Error ? error.message : "Gagal menyimpan perubahan.");
+        await load(ownerRef.current);
+      }
+    },
+    [load],
+  );
 
-  const addInquiry = useCallback((inquiry: Inquiry) => {
-    setState((prev) => ({ ...prev, inquiries: [inquiry, ...prev.inquiries] }));
-  }, []);
+  const updateProperty = useCallback(
+    (id: string, updater: (property: Property) => Property) => {
+      const prev = stateRef.current;
+      const target = prev.properties.find((p) => p.id === id);
+      if (!target) return;
+      const nextProp = updater(target);
+      const next: AppState = { ...prev, properties: prev.properties.map((p) => (p.id === id ? nextProp : p)) };
+      stateRef.current = next;
+      setState(next);
+      void post({ action: "updateProperty", property: nextProp });
+    },
+    [post],
+  );
 
-  const addReport = useCallback((report: AvailabilityReport) => {
-    setState((prev) => ({ ...prev, reports: [report, ...prev.reports] }));
-  }, []);
+  const addProperty = useCallback(
+    (property: Property) => {
+      const prev = stateRef.current;
+      const next: AppState = { ...prev, properties: [property, ...prev.properties] };
+      stateRef.current = next;
+      setState(next);
+      void post({ action: "addProperty", property });
+    },
+    [post],
+  );
 
-  const resolveReport = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      reports: prev.reports.map((r) => (r.id === id ? { ...r, resolved: true } : r)),
-    }));
-  }, []);
+  const removeProperty = useCallback(
+    (id: string) => {
+      const prev = stateRef.current;
+      const next: AppState = {
+        ...prev,
+        properties: prev.properties.filter((p) => p.id !== id),
+        inquiries: prev.inquiries.filter((i) => i.propertyId !== id),
+        reports: prev.reports.filter((r) => r.propertyId !== id),
+      };
+      stateRef.current = next;
+      setState(next);
+      void post({ action: "removeProperty", id });
+    },
+    [post],
+  );
+
+  const addInquiry = useCallback(
+    (inquiry: Inquiry) => {
+      const prev = stateRef.current;
+      const next: AppState = { ...prev, inquiries: [inquiry, ...prev.inquiries] };
+      stateRef.current = next;
+      setState(next);
+      void post({ action: "addInquiry", inquiry });
+    },
+    [post],
+  );
+
+  const addReport = useCallback(
+    (report: AvailabilityReport) => {
+      const prev = stateRef.current;
+      const next: AppState = { ...prev, reports: [report, ...prev.reports] };
+      stateRef.current = next;
+      setState(next);
+      void post({ action: "addReport", report });
+    },
+    [post],
+  );
+
+  const resolveReport = useCallback(
+    (id: string) => {
+      const prev = stateRef.current;
+      const next: AppState = { ...prev, reports: prev.reports.map((r) => (r.id === id ? { ...r, resolved: true } : r)) };
+      stateRef.current = next;
+      setState(next);
+      void post({ action: "resolveReport", id });
+    },
+    [post],
+  );
 
   const resetDemo = useCallback(() => {
-    setState(seedState());
-  }, []);
+    void post({ action: "reset" });
+  }, [post]);
 
   const value = useMemo<StoreValue>(
     () => ({
       state,
       hydrated,
+      loadError,
       updateProperty,
       addProperty,
       removeProperty,
@@ -112,7 +200,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       resolveReport,
       resetDemo,
     }),
-    [state, hydrated, updateProperty, addProperty, removeProperty, addInquiry, addReport, resolveReport, resetDemo],
+    [state, hydrated, loadError, updateProperty, addProperty, removeProperty, addInquiry, addReport, resolveReport, resetDemo],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

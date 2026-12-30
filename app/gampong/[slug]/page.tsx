@@ -11,7 +11,7 @@ import { useStore } from "@/lib/store";
 
 export default function GampongDetailPage() {
   const params = useParams<{ slug: string }>();
-  const { state, hydrated } = useStore();
+  const { state, hydrated, loadError } = useStore();
   const today = useMemo(() => todayISO(), []);
   const summaries = useMemo(() => buildGampongSummaries(state.properties, today), [state.properties, today]);
   const summary = summaries.find((g) => g.slug === params.slug);
@@ -21,6 +21,14 @@ export default function GampongDetailPage() {
     return (
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         <p className="text-sm text-muted">Memuat halaman gampong...</p>
+      </div>
+    );
+  }
+  if (loadError) {
+    return (
+      <div role="alert" className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <h1 className="text-xl font-semibold">Halaman gampong tidak bisa dimuat.</h1>
+        <p className="mt-1 text-sm text-muted">{loadError}</p>
       </div>
     );
   }

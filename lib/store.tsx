@@ -7,6 +7,7 @@ import type { AppState } from "./seed";
 import type { AvailabilityReport, Inquiry, Property } from "./types";
 
 const EMPTY_STATE: AppState = { properties: [], inquiries: [], reports: [] };
+const OWNER_KEY_STORAGE = "rumoh.owner.key";
 
 export function newId(prefix: string): string {
   const rand = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
@@ -17,6 +18,8 @@ interface StoreValue {
   state: AppState;
   hydrated: boolean;
   loadError: string | null;
+  needsOwnerKey: boolean;
+  setOwnerKey: (key: string) => void;
   updateProperty: (id: string, updater: (property: Property) => Property) => void;
   addProperty: (property: Property) => void;
   removeProperty: (id: string) => void;
@@ -46,32 +49,60 @@ function isOkPayload(data: unknown): boolean {
   return Boolean(data && typeof data === "object" && "ok" in data && data.ok === true);
 }
 
+function needsKeyFromPayload(data: unknown): boolean {
+  return Boolean(data && typeof data === "object" && "needKey" in data && data.needKey === true);
+}
+
+function readOwnerKey(): string {
+  try {
+    return window.localStorage.getItem(OWNER_KEY_STORAGE) ?? "";
+  } catch {
+    return "";
+  }
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isOwner = isOwnerPath(pathname);
   const ownerRef = useRef(isOwner);
   const stateRef = useRef<AppState>(EMPTY_STATE);
+  const keyRef = useRef("");
   const [state, setState] = useState<AppState>(EMPTY_STATE);
   const [hydrated, setHydrated] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [needsOwnerKey, setNeedsOwnerKey] = useState(false);
 
   useEffect(() => {
     ownerRef.current = isOwner;
   }, [isOwner]);
 
+  useEffect(() => {
+    keyRef.current = readOwnerKey();
+  }, []);
+
   const load = useCallback(async (owner: boolean) => {
     try {
-      const res = await fetch(owner ? "/api/owner/state" : "/api/state", { cache: "no-store" });
+      const headers: Record<string, string> = {};
+      if (keyRef.current) headers["x-rumoh-key"] = keyRef.current;
+      const res = await fetch(owner ? "/api/owner/state" : "/api/state", { cache: "no-store", headers });
       const data: unknown = await res.json().catch(() => null);
-      if (!res.ok || !hasProperties(data)) {
+      if (!res.ok) {
+        if (owner && res.status === 401 && needsKeyFromPayload(data)) {
+          setNeedsOwnerKey(true);
+          setLoadError(null);
+          setHydrated(true);
+          return;
+        }
         throw new Error(errorFromPayload(data, "Gagal memuat data."));
       }
+      if (!hasProperties(data)) throw new Error("Gagal memuat data.");
       const incoming = data;
       const next: AppState = {
         properties: incoming.properties,
         inquiries: Array.isArray(incoming.inquiries) ? incoming.inquiries : [],
         reports: Array.isArray(incoming.reports) ? incoming.reports : [],
       };
+      setNeedsOwnerKey(false);
       stateRef.current = next;
       setState(next);
       setLoadError(null);
@@ -87,15 +118,35 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     void load(isOwner);
   }, [isOwner, load]);
 
+  const setOwnerKey = useCallback(
+    (key: string) => {
+      keyRef.current = key;
+      try {
+        window.localStorage.setItem(OWNER_KEY_STORAGE, key);
+      } catch {
+        // Private mode: the key still lives in memory for this tab.
+      }
+      setHydrated(false);
+      void load(true);
+    },
+    [load],
+  );
+
   const post = useCallback(
     async (body: Record<string, unknown>) => {
       try {
+        const headers: Record<string, string> = { "content-type": "application/json" };
+        if (keyRef.current) headers["x-rumoh-key"] = keyRef.current;
         const res = await fetch("/api/actions", {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers,
           body: JSON.stringify(body),
         });
         const data: unknown = await res.json().catch(() => null);
+        if (res.status === 401 && needsKeyFromPayload(data)) {
+          setNeedsOwnerKey(true);
+          return;
+        }
         if (!res.ok || !isOkPayload(data)) {
           throw new Error(errorFromPayload(data, "Gagal menyimpan perubahan."));
         }
@@ -192,6 +243,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       state,
       hydrated,
       loadError,
+      needsOwnerKey,
+      setOwnerKey,
       updateProperty,
       addProperty,
       removeProperty,
@@ -200,7 +253,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       resolveReport,
       resetDemo,
     }),
-    [state, hydrated, loadError, updateProperty, addProperty, removeProperty, addInquiry, addReport, resolveReport, resetDemo],
+    [state, hydrated, loadError, needsOwnerKey, setOwnerKey, updateProperty, addProperty, removeProperty, addInquiry, addReport, resolveReport, resetDemo],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

@@ -8,6 +8,7 @@ import {
   resetDemoData,
   saveProperty,
 } from "@/lib/db";
+import { isOwnerAuthorized } from "@/lib/owner-auth";
 import type { AvailabilityReport, Inquiry, Property } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -41,6 +42,10 @@ export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const action = body?.action;
+    const ownerActions = new Set(["addProperty", "updateProperty", "removeProperty", "resolveReport", "reset"]);
+    if (typeof action === "string" && ownerActions.has(action) && !isOwnerAuthorized(request)) {
+      return NextResponse.json({ ok: false, needKey: true, error: "Kunci pemilik diperlukan." }, { status: 401 });
+    }
 
     switch (action) {
       case "addProperty": {

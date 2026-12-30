@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Dialog } from "@/components/Dialog";
 import { IconPlus } from "@/components/icons";
 import { UnitMap } from "@/components/UnitMap";
@@ -14,7 +14,9 @@ import { useStore } from "@/lib/store";
 import type { Property, Unit } from "@/lib/types";
 
 export function OwnerDashboard() {
-  const { state, hydrated, loadError, updateProperty, removeProperty, resolveReport, resetDemo } = useStore();
+  const { state, hydrated, loadError, needsOwnerKey, setOwnerKey, updateProperty, removeProperty, resolveReport, resetDemo } = useStore();
+  const [keyInput, setKeyInput] = useState("");
+  const [keyError, setKeyError] = useState("");
   const today = todayISO();
   const [propDialog, setPropDialog] = useState<{ open: boolean; edit?: Property | null }>({ open: false });
   const [occDialog, setOccDialog] = useState<{ open: boolean; property: Property | null; unit: Unit | null }>({ open: false, property: null, unit: null });
@@ -36,6 +38,54 @@ export function OwnerDashboard() {
       setCopied("fail");
     }
   };
+
+  const submitKey = (event: FormEvent) => {
+    event.preventDefault();
+    const key = keyInput.trim();
+    if (key.length < 6) {
+      setKeyError("Kunci pemilik minimal 6 karakter.");
+      return;
+    }
+    setKeyError("");
+    setOwnerKey(key);
+  };
+
+  if (needsOwnerKey) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+        <header className="max-w-2xl">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Portal pemilik</h1>
+          <p className="mt-2 text-base text-muted">
+            Portal pemilik dilindungi kunci bersama. Masukkan kunci pemilik untuk melihat catatan penyewa, pesan masuk, dan laporan.
+          </p>
+        </header>
+        <form onSubmit={submitKey} noValidate className="mt-6 max-w-md rounded-xl border border-line bg-surface p-5">
+          <label htmlFor="owner-key" className="mb-1 block text-sm font-semibold">
+            Kunci pemilik
+          </label>
+          <input
+            id="owner-key"
+            type="password"
+            className="field"
+            value={keyInput}
+            onChange={(e) => setKeyInput(e.target.value)}
+            autoComplete="current-password"
+            aria-invalid={Boolean(keyError)}
+            aria-describedby={keyError ? "owner-key-err" : undefined}
+          />
+          {keyError ? (
+            <p id="owner-key-err" className="mt-1 text-sm font-medium text-red">
+              {keyError}
+            </p>
+          ) : null}
+          <button type="submit" className="btn btn-primary mt-4">
+            Buka portal pemilik
+          </button>
+          <p className="mt-3 text-xs text-muted">Kunci disimpan di peramban ini dan dikirim lewat header ke server.</p>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">

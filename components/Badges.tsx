@@ -17,6 +17,15 @@ export function FreshnessBadge({ confirmedAt, today }: { confirmedAt: string; to
   );
 }
 
+/** Shown for directory listings: public research date, not an owner confirmation. */
+export function DirectoryDataBadge({ date }: { date: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-brass">
+      <IconWarning size={14} /> Data publik {date}, belum dikonfirmasi pemilik
+    </span>
+  );
+}
+
 export function VerifiedSeal({ verified }: { verified: boolean }) {
   if (!verified) {
     return (

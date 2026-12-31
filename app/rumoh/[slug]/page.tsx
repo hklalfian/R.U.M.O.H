@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { notFound, useParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { CapGampongBadge, FreshnessBadge, SyariahBadges, VerifiedSeal } from "@/components/Badges";
+import { CapGampongBadge, DirectoryDataBadge, FreshnessBadge, SyariahBadges, VerifiedSeal } from "@/components/Badges";
 import { IconBed, IconCalendar, IconDoor, IconKey, IconMessage, IconPin, IconRuler, IconShield, IconShower, IconWarning } from "@/components/icons";
 import { InquiryDialog, ReportDialog } from "@/components/PropertyActions";
 import { StatusLegend, UnitMap } from "@/components/UnitMap";
 import { propertyCounts, unitAvailability, unitAvailabilityForRange, type UnitAvailability } from "@/lib/availability";
 import { addDays, formatDate, formatPrice, formatRupiah, todayISO } from "@/lib/date";
 import { genderLabel, propertyTypeLabel } from "@/lib/gampong";
-import { campusDistance, formatDistance } from "@/lib/unimal";
+import { campusDistance, formatDistance } from "@/lib/campus";
 import { useStore } from "@/lib/store";
 import type { Property, Unit } from "@/lib/types";
 
@@ -180,7 +180,11 @@ function PropertyDetail({
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <VerifiedSeal verified={property.ownerVerified} />
             <CapGampongBadge property={property} />
-            <FreshnessBadge confirmedAt={property.confirmedAt} today={today} />
+            {property.listingKind === "directory" ? (
+              <DirectoryDataBadge date={formatDate(property.confirmedAt)} />
+            ) : (
+              <FreshnessBadge confirmedAt={property.confirmedAt} today={today} />
+            )}
           </div>
           <div className="mt-3">
             <SyariahBadges flags={property.syariahFlags} />
@@ -228,7 +232,7 @@ function PropertyDetail({
               <dd className="text-right font-medium">{property.ownerName || "Belum tercantum di sumber publik"}</dd>
             </div>
             <div className="flex justify-between gap-3">
-              <dt className="text-muted">Tanggal konfirmasi terakhir</dt>
+              <dt className="text-muted">{property.listingKind === "directory" ? "Tanggal data publik" : "Tanggal konfirmasi terakhir"}</dt>
               <dd className="text-right font-medium">{formatDate(property.confirmedAt)}</dd>
             </div>
             {property.capGampong ? (

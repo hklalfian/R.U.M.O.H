@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
-import { FreshnessBadge, VerifiedSeal } from "@/components/Badges";
+import { DirectoryDataBadge, FreshnessBadge, VerifiedSeal } from "@/components/Badges";
 import { IconBed, IconDoor, IconKey, IconPin, IconSearch, IconSeal, IconShield } from "@/components/icons";
 import { StatusLegend, UnitMap } from "@/components/UnitMap";
 import { propertyCounts } from "@/lib/availability";
-import { todayISO } from "@/lib/date";
+import { formatDate, todayISO } from "@/lib/date";
 import { buildGampongSummaries, propertyPriceLine } from "@/lib/gampong";
 import { useStore } from "@/lib/store";
 
@@ -108,7 +108,11 @@ export default function HomePage() {
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap gap-x-3 gap-y-1">
                     <VerifiedSeal verified={featured.ownerVerified} />
-                    <FreshnessBadge confirmedAt={featured.confirmedAt} today={today} />
+                    {featured.listingKind === "directory" ? (
+                      <DirectoryDataBadge date={formatDate(featured.confirmedAt)} />
+                    ) : (
+                      <FreshnessBadge confirmedAt={featured.confirmedAt} today={today} />
+                    )}
                   </div>
                   <Link href={`/rumoh/${featured.slug}`} className="btn btn-green btn-sm no-underline">
                     Buka peta kamar lengkap

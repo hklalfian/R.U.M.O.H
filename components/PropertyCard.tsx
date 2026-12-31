@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { propertyCounts } from "@/lib/availability";
-import { formatRupiah } from "@/lib/date";
+import { formatDate, formatRupiah } from "@/lib/date";
 import { genderLabel } from "@/lib/gampong";
-import { campusDistance, formatDistance } from "@/lib/unimal";
+import { campusDistance, formatDistance } from "@/lib/campus";
 import type { Property } from "@/lib/types";
-import { CapGampongBadge, FreshnessBadge, SyariahBadges, VerifiedSeal } from "./Badges";
+import { CapGampongBadge, DirectoryDataBadge, FreshnessBadge, SyariahBadges, VerifiedSeal } from "./Badges";
 import { IconPin } from "./icons";
 import { UnitMap } from "./UnitMap";
 
@@ -72,7 +72,11 @@ export function PropertyCard({ property, today }: { property: Property; today: s
               </p>
             </div>
             <div className="flex flex-col items-start gap-1 sm:items-end">
-              <FreshnessBadge confirmedAt={property.confirmedAt} today={today} />
+              {property.listingKind === "directory" ? (
+                <DirectoryDataBadge date={formatDate(property.confirmedAt)} />
+              ) : (
+                <FreshnessBadge confirmedAt={property.confirmedAt} today={today} />
+              )}
               <Link href={`/rumoh/${property.slug}`} className="btn btn-outline btn-sm no-underline">
                 Lihat peta kamar
               </Link>

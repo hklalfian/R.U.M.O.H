@@ -53,6 +53,12 @@ export function formatRupiah(amount: number): string {
   return "Rp " + Math.round(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
+/** Price 0 means the source did not publish a price. */
+export function formatPrice(price: number, period: "month" | "year" | "night"): string {
+  if (price <= 0) return "Harga belum dicantumkan";
+  return `${formatRupiah(price)} ${formatPeriod(period)}`;
+}
+
 export function formatPeriod(period: "month" | "year" | "night"): string {
   return period === "month" ? "per bulan" : period === "year" ? "per tahun" : "per malam";
 }

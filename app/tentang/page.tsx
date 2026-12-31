@@ -19,7 +19,7 @@ export default function TentangPage() {
         </h2>
         <ul className="mt-3 space-y-2">
           {[
-            "Pencarian dengan filter jenis, peruntukan, penanda syariah, fasilitas, harga, dan lokasi kampus.",
+            "Pencarian dengan filter jenis, peruntukan, penanda syariah, fasilitas, harga, dan lokasi kampus Unimal (Reuleut dan Bukit Indah).",
             "Peta unit per lantai dengan status kamar yang dihitung dari catatan okupansi, bukan flag manual.",
             "Detail unit: harga, deposit, ukuran, kamar mandi, fasilitas, dan tanggal tersedia berikutnya.",
             "Tanggal check-in dan check-out untuk penginapan.",
@@ -46,7 +46,8 @@ export default function TentangPage() {
             "Belum ada akun, login, verifikasi KYC, atau pembayaran. Portal pemilik terbuka untuk siapa pun yang mengetahui alamatnya.",
             "Peta geografis belum ditampilkan; lokasi ditampilkan sebagai teks alamat dan gampong.",
             "Penanda syariah adalah isian pemilik yang belum diverifikasi admin, bukan fatwa atau sertifikasi.",
-            "Cap Gampong masih berasal dari data awal, belum ada verifikasi keuchik sungguhan.",
+            "Daftar hunian di sekitar Kampus Unimal Reuleut dan Bukit Indah berasal dari riset sumber publik (Google Maps, iklan, artikel, grup Facebook) per 31 Desember 2026. Pemilik belum mengonfirmasi ketersediaan atau harga terbaru; status kamar ditandai belum dikonfirmasi.",
+            "Cap Gampong belum ada verifikasi keuchik sungguhan untuk listing hasil riset ini.",
           ].map((item) => (
             <li key={item} className="flex items-start gap-2 text-sm">
               <span className="mt-0.5 text-brass"><IconWarning size={16} /></span>

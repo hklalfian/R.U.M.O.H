@@ -8,8 +8,9 @@ import { IconBed, IconCalendar, IconDoor, IconKey, IconMessage, IconPin, IconRul
 import { InquiryDialog, ReportDialog } from "@/components/PropertyActions";
 import { StatusLegend, UnitMap } from "@/components/UnitMap";
 import { propertyCounts, unitAvailability, unitAvailabilityForRange, type UnitAvailability } from "@/lib/availability";
-import { addDays, formatDate, formatPeriod, formatRupiah, todayISO } from "@/lib/date";
+import { addDays, formatDate, formatPrice, formatRupiah, todayISO } from "@/lib/date";
 import { genderLabel, propertyTypeLabel } from "@/lib/gampong";
+import { campusDistance, formatDistance } from "@/lib/unimal";
 import { useStore } from "@/lib/store";
 import type { Property, Unit } from "@/lib/types";
 
@@ -18,6 +19,7 @@ const BATHROOM_LABEL: Record<Unit["bathroom"], string> = {
   luar: "KM luar",
   bersama: "KM bersama",
   none: "Tanpa KM",
+  unknown: "Belum dicantumkan",
 };
 
 const OCCUPANT_LABEL: Record<NonNullable<UnitAvailability["heldBy"]>, string> = {
@@ -137,6 +139,8 @@ function PropertyDetail({
       : `Selamat pagi, saya melihat ${property.name} di R.U.M.O.H. Boleh tanya ketersediaan kamar?`;
     return `https://wa.me/${property.ownerPhone}?text=${encodeURIComponent(intro)}`;
   };
+  const hasOwnerContact = property.ownerPhone.length > 0;
+  const distance = campusDistance(property);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
@@ -168,7 +172,10 @@ function PropertyDetail({
           <h1 className="mt-1 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">{property.name}</h1>
           <p className="mt-2 flex items-start gap-1.5 text-sm text-muted">
             <IconPin size={16} />
-            <span>{property.address}</span>
+            <span>
+              {property.address}
+              {distance ? ` · ${formatDistance(distance.km)} garis lurus ke Kampus Unimal ${distance.campus}` : ""}
+            </span>
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <VerifiedSeal verified={property.ownerVerified} />
@@ -179,12 +186,38 @@ function PropertyDetail({
             <SyariahBadges flags={property.syariahFlags} />
           </div>
           <p className="mt-4 max-w-prose text-base leading-relaxed text-muted">{property.description}</p>
+          {property.listingKind === "directory" ? (
+            <div className="mt-4 max-w-prose rounded-lg border border-brass-line bg-surface p-3 text-sm">
+              <p className="font-semibold text-brass">Data direktori dari sumber publik</p>
+              <p className="mt-1 text-muted">
+                {property.dataNote ??
+                  "Nama, alamat, dan kontak dicatat dari sumber publik. Pemilik belum mengonfirmasi ketersediaan kamar atau harga terbaru."}
+              </p>
+              {property.sourceUrls && property.sourceUrls.length > 0 ? (
+                <ul className="mt-2 space-y-1 text-xs">
+                  {property.sourceUrls.map((url) => (
+                    <li key={url} className="min-w-0 break-all">
+                      <a href={url} target="_blank" rel="noopener noreferrer" className="text-green link-underline">
+                        {url}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         <aside aria-label="Ringkasan properti" className="min-w-0 rounded-xl border border-line bg-surface p-4 sm:p-5">
           <h2 className="font-sans text-sm font-semibold text-muted">Ringkasan hari ini</h2>
           <p className="mt-1 text-2xl font-semibold">
-            {counts.available} <span className="text-base font-normal text-muted">dari {counts.total} unit tersedia</span>
+            {property.listingKind === "directory" ? (
+              <span className="text-base font-normal text-muted">Ketersediaan kamar belum dikonfirmasi pemilik</span>
+            ) : (
+              <>
+                {counts.available} <span className="text-base font-normal text-muted">dari {counts.total} unit terkonfirmasi tersedia</span>
+              </>
+            )}
           </p>
           <div className="mt-3">
             <StatusLegend property={property} day={today} range={range} />
@@ -192,7 +225,7 @@ function PropertyDetail({
           <dl className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
             <div className="flex justify-between gap-3">
               <dt className="text-muted">Pemilik / pengelola</dt>
-              <dd className="text-right font-medium">{property.ownerName}</dd>
+              <dd className="text-right font-medium">{property.ownerName || "Belum tercantum di sumber publik"}</dd>
             </div>
             <div className="flex justify-between gap-3">
               <dt className="text-muted">Tanggal konfirmasi terakhir</dt>
@@ -208,22 +241,30 @@ function PropertyDetail({
             ) : null}
             <div className="flex justify-between gap-3">
               <dt className="text-muted">Data</dt>
-              <dd className="text-right font-medium">Database Neon</dd>
+              <dd className="text-right font-medium">{property.listingKind === "directory" ? "Sumber publik, belum dikonfirmasi pemilik" : "Database Neon"}</dd>
             </div>
           </dl>
           <div className="mt-4 flex flex-col gap-2">
             <button type="button" className="btn btn-primary w-full" onClick={() => openInquiry("tanya")}>
               <IconMessage size={18} /> Tanya ketersediaan
             </button>
-            <a href={waLink(selected)} target="_blank" rel="noopener noreferrer" className="btn btn-green w-full no-underline">
-              Chat pemilik di WhatsApp
-            </a>
+            {hasOwnerContact ? (
+              <a href={waLink(selected)} target="_blank" rel="noopener noreferrer" className="btn btn-green w-full no-underline">
+                Chat pemilik di WhatsApp
+              </a>
+            ) : (
+              <p className="rounded-lg border border-line bg-paper p-3 text-xs text-muted">
+                Nomor WhatsApp pemilik belum tercantum. Kirim pertanyaan lewat formulir, nanti pemilik melihatnya di portal.
+              </p>
+            )}
             <button type="button" className="btn btn-ghost w-full text-sm" onClick={openReport}>
               <IconWarning size={16} /> Laporkan data tidak akurat
             </button>
           </div>
           <p className="mt-3 text-xs text-muted">
-            Tautan WhatsApp membuka aplikasi Anda dengan pesan yang sudah diisi. R.U.M.O.H tidak mengirim pesan sendiri.
+            {hasOwnerContact
+              ? "Tautan WhatsApp membuka aplikasi Anda dengan pesan yang sudah diisi. R.U.M.O.H tidak mengirim pesan sendiri."
+              : "R.U.M.O.H tidak mengirim pesan keluar. Pertanyaan dari formulir tersimpan di portal pemilik."}
           </p>
         </aside>
       </header>
@@ -321,7 +362,7 @@ function PropertyDetail({
                 </div>
 
                 <p className="mt-3 text-2xl font-semibold">
-                  {formatRupiah(selected.price)} <span className="text-base font-normal text-muted">{formatPeriod(selected.period)}</span>
+                  {formatPrice(selected.price, selected.period)}
                 </p>
                 {selected.deposit ? <p className="mt-0.5 text-sm text-muted">Deposit {formatRupiah(selected.deposit)}</p> : null}
 
@@ -373,9 +414,11 @@ function PropertyDetail({
                       Tanya kamar {selected.number}
                     </button>
                   ) : null}
-                  <a href={waLink(selected)} target="_blank" rel="noopener noreferrer" className="btn btn-green flex-1 no-underline">
-                    WhatsApp pemilik
-                  </a>
+                  {hasOwnerContact ? (
+                    <a href={waLink(selected)} target="_blank" rel="noopener noreferrer" className="btn btn-green flex-1 no-underline">
+                      WhatsApp pemilik
+                    </a>
+                  ) : null}
                 </div>
               </article>
             ) : (
@@ -423,7 +466,7 @@ function PropertyDetail({
                     </td>
                     <td className="px-4 py-3">{av.status === "available" ? "Sekarang" : formatDate(av.nextAvailableOn)}</td>
                     <td className="px-4 py-3 tabular-nums">
-                      {formatRupiah(unit.price)} <span className="text-muted">{formatPeriod(unit.period)}</span>
+                      {formatPrice(unit.price, unit.period)}
                     </td>
                     <td className="px-4 py-3">
                       <button type="button" className="text-sm font-semibold text-green link-underline" onClick={() => setSelectedUnitId(unit.id)}>
@@ -449,7 +492,7 @@ function PropertyDetail({
                   </span>
                 </div>
                 <p className="mt-1 text-sm tabular-nums">
-                  {formatRupiah(unit.price)} <span className="text-muted">{formatPeriod(unit.period)}</span>
+                  {formatPrice(unit.price, unit.period)}
                 </p>
                 <p className="mt-1 text-xs text-muted">
                   Lantai {unit.floor} &middot; {BATHROOM_LABEL[unit.bathroom]} &middot;{" "}

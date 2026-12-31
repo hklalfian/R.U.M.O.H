@@ -50,7 +50,7 @@ export default function HomePage() {
                 className="field sm:flex-1"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Cari: Darussalam, Ulee Kareng, USK"
+                placeholder="Cari: Reuleut, Bukit Indah, Blang Pulo"
                 autoComplete="off"
               />
               <button type="submit" className="btn btn-primary">
@@ -58,20 +58,20 @@ export default function HomePage() {
               </button>
             </form>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Link href="/cari?near=usk" className="rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium text-ink no-underline hover:border-ink">
-                Dekat USK
+              <Link href="/cari?near=reuleut" className="rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium text-ink no-underline hover:border-ink">
+                Dekat Kampus Reuleut
               </Link>
-              <Link href="/cari?near=uin" className="rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium text-ink no-underline hover:border-ink">
-                Dekat UIN Ar-Raniry
+              <Link href="/cari?near=bukitindah" className="rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium text-ink no-underline hover:border-ink">
+                Dekat Bukit Indah
               </Link>
-              <Link href="/cari?near=sabang" className="rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium text-ink no-underline hover:border-ink">
-                Iboih, Sabang
+              <Link href="/cari?near=kruenggeukueh" className="rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium text-ink no-underline hover:border-ink">
+                Krueng Geukueh
               </Link>
             </div>
 
             <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-5 sm:max-w-md">
               <div>
-                <dt className="text-xs text-muted">Listing contoh</dt>
+                <dt className="text-xs text-muted">Listing terdata</dt>
                 <dd className="mt-0.5 text-2xl font-semibold tabular-nums">{state.properties.length}</dd>
               </div>
               <div>
@@ -145,7 +145,7 @@ export default function HomePage() {
                 <span className="mt-0.5 text-green"><IconDoor size={22} /></span>
                 <div>
                   <h3 className="font-sans text-base font-semibold">Peta per lantai</h3>
-                  <p className="mt-0.5 text-sm leading-relaxed text-muted">Kamar 101 sampai 306 terlihat dalam satu tampak depan. Klik kamar untuk detail dan pilihan bertanya.</p>
+                  <p className="mt-0.5 text-sm leading-relaxed text-muted">Semua unit terlihat dalam satu tampak depan. Klik kamar untuk detail dan pilihan bertanya.</p>
                 </div>
               </li>
               <li className="flex gap-3">
@@ -198,7 +198,7 @@ export default function HomePage() {
                 <span className="text-green">{item.icon}</span>
                 <h3 className="mt-3 text-xl font-semibold">{item.title}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-muted">{item.body}</p>
-                <p className="mt-4 text-xs font-semibold text-brass">{n} listing contoh</p>
+                <p className="mt-4 text-xs font-semibold text-brass">{n} listing</p>
               </Link>
             );
           })}

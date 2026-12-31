@@ -4,7 +4,7 @@ import { floorNumbers, statusLabel, unitAvailability, unitAvailabilityForRange, 
 import type { Property, Unit } from "@/lib/types";
 import { IconWarning } from "./icons";
 
-export const STATUS_ORDER = ["available", "soon", "reserved", "occupied", "maintenance"] as const;
+export const STATUS_ORDER = ["available", "soon", "reserved", "occupied", "maintenance", "unknown"] as const;
 
 const SHORT_LABEL: Record<UnitAvailability["status"], string> = {
   available: "Kosong",
@@ -12,6 +12,7 @@ const SHORT_LABEL: Record<UnitAvailability["status"], string> = {
   reserved: "Dipesan",
   occupied: "Terisi",
   maintenance: "Perbaikan",
+  unknown: "Belum dicek",
 };
 
 export interface UnitMapProps {
@@ -81,13 +82,13 @@ export function UnitMap({ property, day, range, selectedUnitId, onSelect, varian
     <div>
       <div className="rounded-t-[22px] rounded-b-md border border-line bg-surface p-3 sm:p-5" style={{ borderTopColor: "var(--color-brass-line)", borderTopWidth: 3 }}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="font-display text-lg font-semibold">Tampak depan rumoh</p>
-          <span className="text-xs text-muted">{units.length} unit tercatat</span>
+          <p className="font-display text-lg font-semibold">{property.listingKind === "directory" ? "Kamar dan harga dari sumber publik" : "Tampak depan rumoh"}</p>
+          <span className="text-xs text-muted">{units.length} {property.listingKind === "directory" ? "pilihan harga" : "unit tercatat"}</span>
         </div>
         <div className="space-y-4">
           {floors.map((floor) => {
             const floorUnits = units.filter((u) => u.floor === floor);
-            const occupied = floorUnits.filter((u) => !["available", "soon"].includes(availabilityFor(u).status)).length;
+            const occupied = floorUnits.filter((u) => !["available", "soon", "unknown"].includes(availabilityFor(u).status)).length;
             return (
               <section key={floor} aria-label={floorTitle(property, floor)}>
                 <div className="mb-2 flex items-center justify-between gap-2 text-sm">
@@ -127,7 +128,9 @@ export function UnitMap({ property, day, range, selectedUnitId, onSelect, varian
       </div>
       <p className="mt-3 flex items-start gap-1.5 text-xs text-muted">
         <IconWarning size={14} />
-        Status dihitung dari catatan pemilik dan laporan pencari. Nama penghuni tidak pernah ditampilkan.
+        {property.listingKind === "directory"
+          ? "Ketersediaan tiap kamar belum dikonfirmasi pemilik. Sel bertanda putus-putus berarti status belum dicek."
+          : "Status dihitung dari catatan pemilik dan laporan pencari. Nama penghuni tidak pernah ditampilkan."}
       </p>
     </div>
   );

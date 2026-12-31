@@ -3,8 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { todayISO } from "./date";
-import type { AppState } from "./seed";
-import type { AvailabilityReport, Inquiry, Property } from "./types";
+import type { AppState, AvailabilityReport, Inquiry, Property } from "./types";
 
 const EMPTY_STATE: AppState = { properties: [], inquiries: [], reports: [] };
 const OWNER_KEY_STORAGE = "rumoh.owner.key";

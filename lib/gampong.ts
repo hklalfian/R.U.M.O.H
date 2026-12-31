@@ -53,10 +53,10 @@ export function buildGampongSummaries(properties: Property[], day: string): Gamp
 }
 
 export function propertyPriceLine(property: Property): string {
-  const published = property.units.filter((u) => u.published);
-  if (published.length === 0) return "Harga belum dicantumkan";
-  const min = Math.min(...published.map((u) => u.price));
-  return `${formatRupiah(min)} ${formatPeriod(published[0].period)}`;
+  const priced = property.units.filter((u) => u.published && u.price > 0);
+  if (priced.length === 0) return "Harga belum dicantumkan";
+  const min = Math.min(...priced.map((u) => u.price));
+  return `${formatRupiah(min)} ${formatPeriod(priced[0].period)}`;
 }
 
 export function propertyTypeLabel(type: PropertyType): string {
@@ -64,6 +64,7 @@ export function propertyTypeLabel(type: PropertyType): string {
 }
 
 export function genderLabel(gender: Property["genderPolicy"]): string {
+  if (gender === "unknown") return "Jenis penghuni belum dipastikan";
   return gender === "putra" ? "Putra" : gender === "putri" ? "Putri" : gender === "keluarga" ? "Keluarga" : "Campur";
 }
 

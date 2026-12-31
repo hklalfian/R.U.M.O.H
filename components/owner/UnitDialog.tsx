@@ -221,6 +221,7 @@ export function UnitDialog({ open, onClose, property, unit, mode }: Props) {
                 <option value="luar">Luar kamar</option>
                 <option value="bersama">Bersama</option>
                 <option value="none">Tanpa kamar mandi</option>
+                <option value="unknown">Belum dicantumkan</option>
               </select>
             </div>
           </div>

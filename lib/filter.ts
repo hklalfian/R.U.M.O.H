@@ -9,7 +9,7 @@ export interface SearchFilters {
   maxPrice: number | null;
   availableNow: boolean;
   facilities: string[];
-  near: "semua" | "usk" | "uin" | "sabang";
+  near: "semua" | "reuleut" | "bukitindah" | "kruenggeukueh";
 }
 
 export const EMPTY_FILTERS: SearchFilters = {
@@ -24,16 +24,16 @@ export const EMPTY_FILTERS: SearchFilters = {
 };
 
 const LANDMARKS: Record<Exclude<SearchFilters["near"], "semua">, { lat: number; lng: number; radiusKm: number; label: string }> = {
-  usk: { lat: 5.568, lng: 95.341, radiusKm: 3, label: "USK Darussalam" },
-  uin: { lat: 5.575, lng: 95.346, radiusKm: 3, label: "UIN Ar-Raniry" },
-  sabang: { lat: 5.887, lng: 95.258, radiusKm: 12, label: "Iboih, Sabang" },
+  reuleut: { lat: 5.2341253, lng: 96.9881804, radiusKm: 2.5, label: "Kampus Unimal Reuleut" },
+  bukitindah: { lat: 5.2029363, lng: 97.0627026, radiusKm: 2.5, label: "Kampus Unimal Bukit Indah" },
+  kruenggeukueh: { lat: 5.236, lng: 97.03, radiusKm: 4, label: "Krueng Geukueh" },
 };
 
 export const LANDMARK_OPTIONS = [
   { value: "semua", label: "Semua lokasi" },
-  { value: "usk", label: "Dekat USK Darussalam" },
-  { value: "uin", label: "Dekat UIN Ar-Raniry" },
-  { value: "sabang", label: "Iboih, Sabang" },
+  { value: "reuleut", label: "Dekat Kampus Unimal Reuleut" },
+  { value: "bukitindah", label: "Dekat Kampus Unimal Bukit Indah" },
+  { value: "kruenggeukueh", label: "Krueng Geukueh, Dewantara" },
 ] as const;
 
 export const ALL_FACILITIES = [
@@ -68,7 +68,7 @@ export function propertyMatches(property: Property, filters: SearchFilters, toda
 
   if (filters.maxPrice !== null) {
     const cheapest = property.units.reduce<number | null>((min, u) => {
-      if (!u.published) return min;
+      if (!u.published || u.price <= 0) return min;
       return min === null || u.price < min ? u.price : min;
     }, null);
     if (cheapest === null || cheapest > filters.maxPrice) return false;
@@ -85,6 +85,7 @@ export function propertyMatches(property: Property, filters: SearchFilters, toda
 
   if (filters.near !== "semua") {
     const landmark = LANDMARKS[filters.near];
+    if (property.lat === 0 && property.lng === 0) return false;
     if (distanceKm(property, landmark) > landmark.radiusKm) return false;
   }
 

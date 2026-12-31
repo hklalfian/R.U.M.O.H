@@ -34,6 +34,9 @@
   --st-maintenance-bg: #eae6de;
   --st-maintenance-fg: #4e4a42;
   --st-maintenance-line: #7a7468;
+  --st-unknown-bg: #fffcf5;
+  --st-unknown-fg: #5b5347;
+  --st-unknown-line: #8f8167;
 }
 
 html {
@@ -213,6 +216,13 @@ input, select, textarea {
   color: var(--st-maintenance-fg);
   border-color: var(--st-maintenance-line);
 }
+.status-chip[data-status="unknown"],
+.unit-cell[data-status="unknown"] {
+  background: var(--st-unknown-bg);
+  color: var(--st-unknown-fg);
+  border-color: var(--st-unknown-line);
+  border-style: dashed;
+}
 
 .unit-cell {
   display: flex;
@@ -233,6 +243,7 @@ input, select, textarea {
 .unit-cell[data-status="reserved"] { background: var(--st-reserved-bg); color: var(--st-reserved-fg); border-color: var(--st-reserved-line); }
 .unit-cell[data-status="occupied"] { background: var(--st-occupied-bg); color: var(--st-occupied-fg); border-color: var(--st-occupied-line); }
 .unit-cell[data-status="maintenance"] { background: var(--st-maintenance-bg); color: var(--st-maintenance-fg); border-color: var(--st-maintenance-line); }
+.unit-cell[data-status="unknown"] { background: var(--st-unknown-bg); color: var(--st-unknown-fg); border-color: var(--st-unknown-line); border-style: dashed; }
 .mini-unit-cell {
   display: inline-flex;
   align-items: center;
@@ -250,6 +261,7 @@ input, select, textarea {
 .mini-unit-cell[data-status="reserved"] { background: var(--st-reserved-bg); color: var(--st-reserved-fg); border-color: var(--st-reserved-line); }
 .mini-unit-cell[data-status="occupied"] { background: var(--st-occupied-bg); color: var(--st-occupied-fg); border-color: var(--st-occupied-line); }
 .mini-unit-cell[data-status="maintenance"] { background: var(--st-maintenance-bg); color: var(--st-maintenance-fg); border-color: var(--st-maintenance-line); }
+.mini-unit-cell[data-status="unknown"] { background: var(--st-unknown-bg); color: var(--st-unknown-fg); border-color: var(--st-unknown-line); border-style: dashed; }
 button.unit-cell:hover {
   transform: translateY(-1px);
   box-shadow: 0 2px 0 var(--color-ink);

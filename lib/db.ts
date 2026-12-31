@@ -1,6 +1,6 @@
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
-import { seedState, type AppState } from "./seed";
-import type { AvailabilityReport, CapGampong, Inquiry, Occupancy, Property, Unit } from "./types";
+import { seedState } from "./unimal";
+import type { AppState, AvailabilityReport, CapGampong, Inquiry, Occupancy, Property, Unit } from "./types";
 
 type Sql = NeonQueryFunction<false, false>;
 
@@ -64,9 +64,15 @@ async function runSchema(sql: Sql) {
       confirmed_at text not null,
       cap_gampong jsonb,
       seasonal_note text,
+      listing_kind text not null default 'managed',
+      source_urls jsonb not null default '[]'::jsonb,
+      data_note text,
       sort_order integer not null default 0
     )
   `;
+  await sql`alter table properties add column if not exists listing_kind text not null default 'managed'`;
+  await sql`alter table properties add column if not exists source_urls jsonb not null default '[]'::jsonb`;
+  await sql`alter table properties add column if not exists data_note text`;
   await sql`
     create table if not exists units (
       id text primary key,
@@ -83,9 +89,11 @@ async function runSchema(sql: Sql) {
       facilities jsonb not null default '[]'::jsonb,
       note text,
       published boolean not null default true,
+      availability_confirmed boolean not null default true,
       sort_order integer not null default 0
     )
   `;
+  await sql`alter table units add column if not exists availability_confirmed boolean not null default true`;
   await sql`
     create table if not exists occupancies (
       id text primary key,
@@ -128,20 +136,19 @@ async function runSchema(sql: Sql) {
   await sql`create index if not exists units_property_idx on units (property_id)`;
   await sql`create index if not exists occupancies_unit_idx on occupancies (unit_id)`;
 
-  const claimed = (await sql`
-    insert into app_meta (key, value) values ('seeded', '1')
-    on conflict (key) do nothing
-    returning key
-  `) as unknown as { key: string }[];
-  if (claimed.length > 0) {
-    try {
-      await seedDemo(sql);
-    } catch (error) {
-      await sql`delete from app_meta where key = 'seeded'`;
-      throw error;
-    }
+  const current = (await sql`select value from app_meta where key = 'dataset'`) as unknown as { value: string }[];
+  if (current[0]?.value !== DATASET_VERSION) {
+    await sql`delete from properties`;
+    await sql`delete from app_meta where key = 'seeded'`;
+    await seedDemo(sql);
+    await sql`
+      insert into app_meta (key, value) values ('dataset', ${DATASET_VERSION})
+      on conflict (key) do update set value = excluded.value
+    `;
   }
 }
+
+const DATASET_VERSION = "unimal-2026-12-31b";
 
 function readySql(): Promise<{ sql: Sql }> {
   const sql = getSql();
@@ -182,23 +189,28 @@ async function upsertProperty(sql: Sql, property: Property, sortOrder: number) {
     confirmed_at: property.confirmedAt,
     cap_gampong: property.capGampong ?? null,
     seasonal_note: property.seasonalNote ?? null,
+    listing_kind: property.listingKind ?? "managed",
+    source_urls: property.sourceUrls ?? [],
+    data_note: property.dataNote ?? null,
     sort_order: sortOrder,
   };
   await sql`
     insert into properties (
       id, slug, name, type, owner_name, owner_phone, owner_verified, gampong, district, city, address,
       lat, lng, gender_policy, syariah_flags, facilities, rules, description, confirmed_at,
-      cap_gampong, seasonal_note, sort_order
+      cap_gampong, seasonal_note, listing_kind, source_urls, data_note, sort_order
     )
     select
       x.id, x.slug, x.name, x.type, x.owner_name, x.owner_phone, x.owner_verified, x.gampong, x.district,
       x.city, x.address, x.lat, x.lng, x.gender_policy, x.syariah_flags, x.facilities, x.rules,
-      x.description, x.confirmed_at, x.cap_gampong, x.seasonal_note, x.sort_order
+      x.description, x.confirmed_at, x.cap_gampong, x.seasonal_note, x.listing_kind, x.source_urls,
+      x.data_note, x.sort_order
     from jsonb_to_recordset(${JSON.stringify([row])}::jsonb) as x(
       id text, slug text, name text, type text, owner_name text, owner_phone text, owner_verified boolean,
       gampong text, district text, city text, address text, lat double precision, lng double precision,
       gender_policy text, syariah_flags jsonb, facilities jsonb, rules jsonb, description text,
-      confirmed_at text, cap_gampong jsonb, seasonal_note text, sort_order integer
+      confirmed_at text, cap_gampong jsonb, seasonal_note text, listing_kind text, source_urls jsonb,
+      data_note text, sort_order integer
     )
     on conflict (id) do update set
       slug = excluded.slug,
@@ -221,6 +233,9 @@ async function upsertProperty(sql: Sql, property: Property, sortOrder: number) {
       confirmed_at = excluded.confirmed_at,
       cap_gampong = excluded.cap_gampong,
       seasonal_note = excluded.seasonal_note,
+      listing_kind = excluded.listing_kind,
+      source_urls = excluded.source_urls,
+      data_note = excluded.data_note,
       sort_order = excluded.sort_order
   `;
 
@@ -246,20 +261,22 @@ async function upsertProperty(sql: Sql, property: Property, sortOrder: number) {
       facilities: u.facilities,
       note: u.note ?? null,
       published: u.published,
+      availability_confirmed: u.availabilityConfirmed ?? true,
       sort_order: index,
     }));
     await sql`
       insert into units (
         id, property_id, floor, number, kind, capacity, size_sqm, price, period, deposit,
-        bathroom, facilities, note, published, sort_order
+        bathroom, facilities, note, published, availability_confirmed, sort_order
       )
       select
         x.id, x.property_id, x.floor, x.number, x.kind, x.capacity, x.size_sqm, x.price, x.period,
-        x.deposit, x.bathroom, x.facilities, x.note, x.published, x.sort_order
+        x.deposit, x.bathroom, x.facilities, x.note, x.published, x.availability_confirmed, x.sort_order
       from jsonb_to_recordset(${JSON.stringify(unitRows)}::jsonb) as x(
         id text, property_id text, floor integer, number text, kind text, capacity integer,
         size_sqm double precision, price double precision, period text, deposit double precision,
-        bathroom text, facilities jsonb, note text, published boolean, sort_order integer
+        bathroom text, facilities jsonb, note text, published boolean, availability_confirmed boolean,
+        sort_order integer
       )
       on conflict (id) do update set
         property_id = excluded.property_id,
@@ -275,6 +292,7 @@ async function upsertProperty(sql: Sql, property: Property, sortOrder: number) {
         facilities = excluded.facilities,
         note = excluded.note,
         published = excluded.published,
+        availability_confirmed = excluded.availability_confirmed,
         sort_order = excluded.sort_order
     `;
   }
@@ -350,6 +368,9 @@ interface PropertyRow {
   confirmed_at: string;
   cap_gampong: unknown;
   seasonal_note: string | null;
+  listing_kind: "managed" | "directory" | null;
+  source_urls: unknown;
+  data_note: string | null;
 }
 
 interface UnitRow {
@@ -367,6 +388,7 @@ interface UnitRow {
   facilities: unknown;
   note: string | null;
   published: boolean;
+  availability_confirmed: boolean;
 }
 
 interface OccupancyRow {
@@ -427,6 +449,7 @@ async function readState(sql: Sql, owner: boolean): Promise<AppState> {
       facilities: textArray(row.facilities),
       note: row.note ?? undefined,
       published: row.published,
+      availabilityConfirmed: row.availability_confirmed === false ? false : undefined,
     };
     const list = unitsByProperty.get(row.property_id);
     if (list) list.push(unit);
@@ -490,6 +513,9 @@ async function readState(sql: Sql, owner: boolean): Promise<AppState> {
     confirmedAt: row.confirmed_at,
     capGampong: capGampong(row.cap_gampong),
     seasonalNote: row.seasonal_note ?? undefined,
+    listingKind: row.listing_kind === "directory" ? "directory" : undefined,
+    sourceUrls: textArray(row.source_urls),
+    dataNote: row.data_note ?? undefined,
     units: unitsByProperty.get(row.id) ?? [],
     occupancies: occByProperty.get(row.id) ?? [],
   }));

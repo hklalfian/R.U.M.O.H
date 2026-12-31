@@ -261,6 +261,7 @@ export function PropertyDialog({ open, onClose, existing = null }: Props) {
                 <option value="putra">Putra</option>
                 <option value="campur">Campur</option>
                 <option value="keluarga">Keluarga</option>
+                <option value="unknown">Belum dipastikan</option>
               </select>
             </div>
 

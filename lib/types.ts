@@ -1,11 +1,11 @@
 export type PropertyType = "kos" | "rumah" | "penginapan";
-export type GenderPolicy = "putra" | "putri" | "campur" | "keluarga";
+export type GenderPolicy = "putra" | "putri" | "campur" | "keluarga" | "unknown";
 export type UnitKind = "room" | "bed" | "house";
 export type PricePeriod = "month" | "year" | "night";
-export type UnitStatus = "available" | "soon" | "reserved" | "occupied" | "maintenance";
+export type UnitStatus = "available" | "soon" | "reserved" | "occupied" | "maintenance" | "unknown";
 export type OccKind = "lease" | "booking" | "block";
 export type OccStatus = "active" | "pending" | "ended" | "cancelled";
-export type Bathroom = "dalam" | "luar" | "bersama" | "none";
+export type Bathroom = "dalam" | "luar" | "bersama" | "none" | "unknown";
 
 export interface Occupancy {
   id: string;
@@ -37,6 +37,8 @@ export interface Unit {
   facilities: string[];
   note?: string;
   published: boolean;
+  /** False when nobody has confirmed whether this room is free today. */
+  availabilityConfirmed?: boolean;
 }
 
 export interface CapGampong {
@@ -67,6 +69,10 @@ export interface Property {
   confirmedAt: string;
   capGampong?: CapGampong;
   seasonalNote?: string;
+  /** "directory": public info (maps, ads) without room-level confirmation. */
+  listingKind?: "managed" | "directory";
+  sourceUrls?: string[];
+  dataNote?: string;
   units: Unit[];
   occupancies: Occupancy[];
 }
@@ -92,8 +98,8 @@ export interface AvailabilityReport {
   resolved: boolean;
 }
 
-export interface OwnerProfile {
-  name: string;
-  phone: string;
-  pin: string;
+export interface AppState {
+  properties: Property[];
+  inquiries: Inquiry[];
+  reports: AvailabilityReport[];
 }

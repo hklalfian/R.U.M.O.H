@@ -24,6 +24,7 @@ const GENDER_OPTIONS: { value: GenderPolicy | "semua"; label: string }[] = [
   { value: "putri", label: "Putri" },
   { value: "campur", label: "Campur" },
   { value: "keluarga", label: "Keluarga" },
+  { value: "unknown", label: "Belum dipastikan" },
 ];
 
 function filtersFromParams(params: URLSearchParams): SearchFilters {
@@ -96,7 +97,7 @@ function SearchView() {
     const list = [...results];
     if (sort === "termurah") {
       const priceOf = (p: (typeof list)[number]) => {
-        const costs = p.units.filter((u) => u.published).map((u) => u.price);
+        const costs = p.units.filter((u) => u.published && u.price > 0).map((u) => u.price);
         return costs.length > 0 ? Math.min(...costs) : Number.MAX_SAFE_INTEGER;
       };
       list.sort((a, b) => priceOf(a) - priceOf(b));

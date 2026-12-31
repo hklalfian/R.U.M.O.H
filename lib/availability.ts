@@ -18,6 +18,7 @@ const STATUS_LABEL: Record<UnitStatus, string> = {
   reserved: "Dipesan",
   occupied: "Terisi",
   maintenance: "Perbaikan / nonaktif",
+  unknown: "Belum dikonfirmasi",
 };
 
 export function statusLabel(status: UnitStatus): string {
@@ -62,6 +63,9 @@ export function unitAvailability(unit: Unit, occupancies: Occupancy[], day: stri
   const todays = mine.filter((o) => isLive(o) && coversDay(o, day));
 
   if (todays.length === 0) {
+    if (unit.availabilityConfirmed === false) {
+      return { status: "unknown", label: STATUS_LABEL.unknown, nextAvailableOn: day };
+    }
     return { status: "available", label: STATUS_LABEL.available, nextAvailableOn };
   }
 
@@ -130,6 +134,7 @@ export interface StatusCounts {
   reserved: number;
   occupied: number;
   maintenance: number;
+  unknown: number;
   total: number;
 }
 
@@ -140,6 +145,7 @@ export function propertyCounts(property: Property, day: string): StatusCounts {
     reserved: 0,
     occupied: 0,
     maintenance: 0,
+    unknown: 0,
     total: 0,
   };
   for (const unit of property.units) {

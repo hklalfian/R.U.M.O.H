@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { propertyCounts } from "@/lib/availability";
 import { formatRupiah } from "@/lib/date";
+import { genderLabel } from "@/lib/gampong";
+import { campusDistance, formatDistance } from "@/lib/unimal";
 import type { Property } from "@/lib/types";
 import { CapGampongBadge, FreshnessBadge, SyariahBadges, VerifiedSeal } from "./Badges";
 import { IconPin } from "./icons";
@@ -15,10 +17,12 @@ const TYPE_LABEL: Record<Property["type"], string> = {
 export function PropertyCard({ property, today }: { property: Property; today: string }) {
   const counts = propertyCounts(property, today);
   const published = property.units.filter((u) => u.published);
-  const prices = published.map((u) => u.price);
-  const min = prices.length > 0 ? Math.min(...prices) : null;
-  const period = published[0]?.period ?? "month";
+  const priced = published.filter((u) => u.price > 0);
+  const cheapest = priced.length > 0 ? priced.reduce((a, b) => (b.price < a.price ? b : a)) : null;
+  const min = cheapest ? cheapest.price : null;
+  const period = cheapest?.period ?? "month";
   const periodLabel = period === "month" ? "per bulan" : period === "year" ? "per tahun" : "per malam";
+  const distance = campusDistance(property);
 
   return (
     <article className="group overflow-hidden rounded-xl border border-line bg-surface transition-colors hover:border-ink">
@@ -28,7 +32,7 @@ export function PropertyCard({ property, today }: { property: Property; today: s
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold text-brass">
-            {TYPE_LABEL[property.type]} &middot; {property.genderPolicy === "putra" ? "Putra" : property.genderPolicy === "putri" ? "Putri" : property.genderPolicy === "keluarga" ? "Keluarga" : "Campur"}
+            {TYPE_LABEL[property.type]} &middot; {genderLabel(property.genderPolicy)}
           </p>
           <h3 className="mt-1 text-xl font-semibold leading-snug">
             <Link href={`/rumoh/${property.slug}`} className="no-underline text-ink hover:underline decoration-2 underline-offset-4">
@@ -39,6 +43,7 @@ export function PropertyCard({ property, today }: { property: Property; today: s
             <IconPin size={15} />
             <span className="min-w-0">
               {property.gampong}, {property.city}
+              {distance ? ` · ${formatDistance(distance.km)} ke Kampus Unimal ${distance.campus}` : ""}
             </span>
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -62,6 +67,7 @@ export function PropertyCard({ property, today }: { property: Property; today: s
                 {counts.soon > 0 ? `, ${counts.soon} segera kosong` : ""}
                 {counts.reserved > 0 ? `, ${counts.reserved} dipesan` : ""}
                 {counts.occupied > 0 ? `, ${counts.occupied} terisi` : ""}
+                {counts.unknown > 0 ? `, ${counts.unknown} belum dikonfirmasi` : ""}
                 {` dari ${counts.total} unit`}
               </p>
             </div>

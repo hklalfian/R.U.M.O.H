@@ -80,20 +80,29 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 function drawMapSheet(ctx: CanvasRenderingContext2D, w: number, h: number, sp: number, data: StoryData): void {
-  // Paper wash keeps the text readable; the AI aerial clip stays visible through the middle and right.
+  // Paper wash keeps the text readable; the AI aerial clip stays visible through the middle.
+  // It ramps with the arch reveal so the sheet does not pop over the raw clip at MAP_FULL.
+  const sheetIn = ease(seg(sp, MAP_IN, MAP_IN + 0.05));
+  const narrow = w < 620;
+  // On phones the text sits top and bottom, so the middle stays clear for the aerial and the map.
   const wash = ctx.createLinearGradient(0, 0, w, 0);
-  wash.addColorStop(0, "rgba(247,241,227,0.92)");
-  wash.addColorStop(0.34, "rgba(247,241,227,0.72)");
-  wash.addColorStop(0.6, "rgba(247,241,227,0.34)");
-  wash.addColorStop(1, "rgba(247,241,227,0.42)");
+  if (narrow) {
+    wash.addColorStop(0, `rgba(247,241,227,${0.28 * sheetIn})`);
+    wash.addColorStop(1, `rgba(247,241,227,${0.24 * sheetIn})`);
+  } else {
+    wash.addColorStop(0, `rgba(247,241,227,${0.94 * sheetIn})`);
+    wash.addColorStop(0.34, `rgba(247,241,227,${0.76 * sheetIn})`);
+    wash.addColorStop(0.6, `rgba(247,241,227,${0.38 * sheetIn})`);
+    wash.addColorStop(1, `rgba(247,241,227,${0.46 * sheetIn})`);
+  }
   ctx.fillStyle = wash;
   ctx.fillRect(-w, -h, w * 3, h * 3);
 
   const band = ctx.createLinearGradient(0, 0, 0, h);
-  band.addColorStop(0, "rgba(247,241,227,0.86)");
-  band.addColorStop(0.22, "rgba(247,241,227,0)");
-  band.addColorStop(0.74, "rgba(247,241,227,0)");
-  band.addColorStop(1, "rgba(247,241,227,0.9)");
+  band.addColorStop(0, `rgba(247,241,227,${(narrow ? 0.95 : 0.86) * sheetIn})`);
+  band.addColorStop(narrow ? 0.17 : 0.22, "rgba(247,241,227,0)");
+  band.addColorStop(narrow ? 0.76 : 0.74, "rgba(247,241,227,0)");
+  band.addColorStop(1, `rgba(247,241,227,${(narrow ? 0.95 : 0.9) * sheetIn})`);
   ctx.fillStyle = band;
   ctx.fillRect(-w, -h, w * 3, h * 3);
 
@@ -116,7 +125,7 @@ function drawMapSheet(ctx: CanvasRenderingContext2D, w: number, h: number, sp: n
   const top = center.y + h / (2 * s) + 1;
   const bottom = center.y - h / (2 * s) - 1;
   ctx.save();
-  ctx.strokeStyle = "rgba(122,90,18,0.2)";
+  ctx.strokeStyle = `rgba(122,90,18,${0.2 * ease(seg(sp, 0.47, 0.54))})`;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let gx = Math.floor(left); gx <= Math.ceil(right); gx += 1) {
@@ -155,14 +164,14 @@ function drawMapSheet(ctx: CanvasRenderingContext2D, w: number, h: number, sp: n
     ctx.restore();
   }
 
-  const fontLabel = `700 ${w < 620 ? 13 : 15}px ${SANS}`;
-  const fontSmall = `600 ${w < 620 ? 11 : 12}px ${SANS}`;
+  const fontLabel = `700 ${narrow ? 13 : 15}px ${SANS}`;
+  const fontSmall = `600 ${narrow ? 11 : 12}px ${SANS}`;
   const pulse = seg(sp, 0.52, 0.78) * 2.4;
   const ripple = pulse - Math.floor(pulse);
 
   for (const [key, label, count, delay] of [
-    ["reuleut", "Kampus Unimal Reuleut", data.reuleutCount, 0],
-    ["bukitindah", "Kampus Unimal Bukit Indah", data.bukitindahCount, 0.03],
+    ["reuleut", narrow ? "Unimal Reuleut" : "Kampus Unimal Reuleut", data.reuleutCount, 0],
+    ["bukitindah", narrow ? "Unimal Bukit Indah" : "Kampus Unimal Bukit Indah", data.bukitindahCount, 0.03],
   ] as const) {
     const c = data.campus[key];
     const cx = screenX(c.x);
@@ -204,10 +213,13 @@ function drawMapSheet(ctx: CanvasRenderingContext2D, w: number, h: number, sp: n
     const sw = ctx.measureText(`${count} listing`).width;
     const cw = Math.max(lw, sw) + 20;
     const chipX = clamp01((cx - cw / 2 - 8) / Math.max(1, w - cw - 16)) * Math.max(0, w - cw - 16) + cw / 2 + 8;
-    const chipY = cy + 16 + 44 > h - 8 ? cy - 60 : cy + 16;
+    // Stagger on narrow screens so the two chips never sit in the same band when the centres are close.
+    const stagger = narrow && key === "bukitindah" ? -60 : 0;
+    const chipY = clamp01((cy + 16 + stagger - 8) / Math.max(1, h - 60)) * Math.max(0, h - 60) + 8;
+    const chipYFinal = narrow ? Math.max(chipY, 104) : chipY;
     ctx.globalAlpha = open;
     ctx.fillStyle = "rgba(255,252,245,0.92)";
-    roundRect(ctx, chipX - cw / 2, chipY, cw, 44, 9);
+    roundRect(ctx, chipX - cw / 2, chipYFinal, cw, 44, 9);
     ctx.fill();
     ctx.strokeStyle = "rgba(122,90,18,0.45)";
     ctx.lineWidth = 1;
@@ -216,10 +228,16 @@ function drawMapSheet(ctx: CanvasRenderingContext2D, w: number, h: number, sp: n
     ctx.textBaseline = "top";
     ctx.fillStyle = INK;
     ctx.font = fontLabel;
-    ctx.fillText(label, chipX, chipY + 5);
+    ctx.fillText(label, chipX, chipYFinal + 5);
     ctx.fillStyle = BRASS_DARK;
     ctx.font = fontSmall;
-    ctx.fillText(`${count} listing`, chipX, chipY + 23);
+    ctx.fillText(`${count} listing`, chipX, chipYFinal + 23);
+    ctx.strokeStyle = `rgba(122,90,18,${0.6 * open})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + (chipYFinal > cy ? 8 : -8));
+    ctx.lineTo(cx, chipYFinal > cy ? chipYFinal : chipYFinal + 44);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -282,11 +300,13 @@ function drawCurtain(ctx: CanvasRenderingContext2D, w: number, h: number, sp: nu
 /* The video world sits under HTML text; the canvas opens the pinto arch onto the map clip and draws the schematic overlay. */
 function drawStory(ctx: CanvasRenderingContext2D, w: number, h: number, sp: number, data: StoryData): void {
   if (sp < MAP_IN) return;
+  // The sheet (wash, grid, route, chips, dots) is drawn from the start of the arch reveal so it grows inside the opening instead of popping at MAP_FULL.
+  drawMapSheet(ctx, w, h, sp, data);
   if (sp < MAP_FULL) {
     const open = ease(seg(sp, MAP_IN, MAP_FULL));
     const aw = w * (0.24 + open * 1.7);
     const ah = h * (0.32 + open * 1.8);
-    // Paper outside an arch hole that grows to fill the screen, revealing the AI aerial map clip inside.
+    // Paper outside an arch hole that grows to fill the screen.
     // archPath starts its own path, so the screen rect is added after it for the evenodd clip.
     ctx.save();
     archPath(ctx, w / 2, h * 0.5, aw, ah);
@@ -303,7 +323,6 @@ function drawStory(ctx: CanvasRenderingContext2D, w: number, h: number, sp: numb
     ctx.restore();
     return;
   }
-  drawMapSheet(ctx, w, h, sp, data);
   drawCurtain(ctx, w, h, sp);
 }
 

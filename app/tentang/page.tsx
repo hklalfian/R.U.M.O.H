@@ -44,7 +44,7 @@ export default function TentangPage() {
             "Data properti, unit, dan okupansi tersimpan di database Neon lewat server Vercel. Portal pemilik mengambil data lengkap; halaman publik tidak menerima nama atau nomor telepon penyewa dari server.",
             "Pesan ke pemilik dan laporan data tersimpan di database dan tampil di portal pemilik. Tautan WhatsApp membuka aplikasi Anda dengan pesan terisi, tanpa dikirim oleh R.U.M.O.H.",
             "Belum ada akun, login, verifikasi KYC, atau pembayaran. Portal pemilik terbuka untuk siapa pun yang mengetahui alamatnya.",
-            "Peta geografis belum ditampilkan; lokasi ditampilkan sebagai teks alamat dan gampong.",
+            "Peta skematik di beranda menampilkan titik listing dari koordinat publik dan tidak memakai skala jalan; belum ada peta interaktif per listing.",
             "Penanda syariah adalah isian pemilik yang belum diverifikasi admin, bukan fatwa atau sertifikasi.",
             "Daftar hunian di sekitar Kampus Unimal Reuleut dan Bukit Indah berasal dari riset sumber publik (Google Maps, iklan, artikel, grup Facebook) per 31 Desember 2026. Pemilik belum mengonfirmasi ketersediaan atau harga terbaru; status kamar ditandai belum dikonfirmasi.",
             "Cap Gampong belum ada verifikasi keuchik sungguhan untuk listing hasil riset ini.",

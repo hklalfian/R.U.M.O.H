@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
 import { DirectoryDataBadge, FreshnessBadge, VerifiedSeal } from "@/components/Badges";
+import { ScrollStory } from "@/components/ScrollStory";
 import { IconBed, IconDoor, IconKey, IconPin, IconSearch, IconSeal, IconShield } from "@/components/icons";
 import { StatusLegend, UnitMap } from "@/components/UnitMap";
 import { propertyCounts } from "@/lib/availability";
@@ -13,13 +14,13 @@ import { useStore } from "@/lib/store";
 
 export default function HomePage() {
   const router = useRouter();
-  const { state } = useStore();
+  const { state, hydrated } = useStore();
   const today = useMemo(() => todayISO(), []);
   const [q, setQ] = useState("");
 
-  const featured = state.properties.find((p) => p.slug === "kos-kupi-darussalam") ?? state.properties[0];
+  const featured = state.properties[0];
   const counts = featured ? propertyCounts(featured, today) : null;
-  const totalUnits = state.properties.reduce((sum, p) => sum + p.units.length, 0);
+  const totalUnits = state.properties.reduce((sum, p) => sum + p.units.filter((u) => u.published).length, 0);
   const totalAvailable = state.properties.reduce((sum, p) => sum + propertyCounts(p, today).available, 0);
   const gampongs = buildGampongSummaries(state.properties, today);
 
@@ -31,17 +32,19 @@ export default function HomePage() {
 
   return (
     <>
-      <section className="mx-auto max-w-6xl px-4 pb-8 pt-8 sm:px-6 sm:pb-12 sm:pt-12">
+      <ScrollStory />
+
+      <section id="jelajah" aria-labelledby="jelajah-judul" className="mx-auto max-w-6xl scroll-mt-4 px-4 pb-8 pt-10 sm:px-6 sm:pb-12 sm:pt-12">
         <div className="grid items-start gap-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
           <div>
-            <h1 className="max-w-xl text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]">
-              Kamar mana yang kosong, kelihatan sampai nomor kamar.
-            </h1>
-            <p className="mt-4 max-w-lg text-base leading-relaxed text-muted sm:text-lg">
+            <h2 id="jelajah-judul" className="text-2xl font-semibold sm:text-3xl">
+              Cari langsung ke kamarnya
+            </h2>
+            <p className="mt-3 max-w-lg text-base leading-relaxed text-muted">
               R.U.M.O.H menampilkan isi bangunan: lantai, nomor kamar, dan status tiap unit untuk kos, rumah sewa, dan penginapan di Aceh. Nama pemilik terlihat, nama penghuni tidak.
             </p>
 
-            <form onSubmit={submit} className="mt-6 flex flex-col gap-2 sm:flex-row" role="search" aria-label="Cari rumoh">
+            <form onSubmit={submit} className="mt-5 flex flex-col gap-2 sm:flex-row" role="search" aria-label="Cari rumoh">
               <label htmlFor="home-q" className="sr-only">
                 Cari nama rumoh, gampong, atau kampus
               </label>
@@ -72,19 +75,19 @@ export default function HomePage() {
             <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-5 sm:max-w-md">
               <div>
                 <dt className="text-xs text-muted">Listing terdata</dt>
-                <dd className="mt-0.5 text-2xl font-semibold tabular-nums">{state.properties.length}</dd>
+                <dd className="mt-0.5 text-2xl font-semibold tabular-nums">{hydrated ? state.properties.length : "…"}</dd>
               </div>
               <div>
                 <dt className="text-xs text-muted">Unit tercatat</dt>
-                <dd className="mt-0.5 text-2xl font-semibold tabular-nums">{totalUnits}</dd>
+                <dd className="mt-0.5 text-2xl font-semibold tabular-nums">{hydrated ? totalUnits : "…"}</dd>
               </div>
               <div>
                 <dt className="text-xs text-muted">Tersedia hari ini</dt>
-                <dd className="mt-0.5 text-2xl font-semibold tabular-nums text-green">{totalAvailable}</dd>
+                <dd className="mt-0.5 text-2xl font-semibold tabular-nums text-green">{hydrated ? totalAvailable : "…"}</dd>
               </div>
               <div>
                 <dt className="text-xs text-muted">Gampong tercakup</dt>
-                <dd className="mt-0.5 text-2xl font-semibold tabular-nums">{gampongs.length}</dd>
+                <dd className="mt-0.5 text-2xl font-semibold tabular-nums">{hydrated ? gampongs.length : "…"}</dd>
               </div>
             </dl>
           </div>
@@ -94,7 +97,7 @@ export default function HomePage() {
               <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
                 <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="text-xs font-semibold text-brass">Listing pilihan hari ini</p>
+                    <p className="text-xs font-semibold text-brass">Listing terbaru</p>
                     <h2 className="mt-0.5 text-xl font-semibold">{featured.name}</h2>
                     <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
                       <IconPin size={15} /> {featured.gampong}, {featured.city}
@@ -141,7 +144,7 @@ export default function HomePage() {
                 Yang ditampilkan hanya yang dibutuhkan untuk memutuskan: nomor kamar, status, harga, fasilitas, dan siapa pemiliknya. Nama, nomor telepon, dan nomor KTP penghuni tetap di portal pemilik.
               </p>
               <div className="mt-5">
-                <StatusLegend property={featured ?? state.properties[0]} day={today} />
+                <StatusLegend property={featured} day={today} />
               </div>
             </div>
             <ul className="space-y-4">

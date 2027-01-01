@@ -744,7 +744,7 @@ export function ScrollStory() {
           <p className="st-card-title">Unit tercatat</p>
           <p className="st-card-note">Neon, data publik 31 Des 2026</p>
           <p className="st-card-num">
-            <span ref={countRef}>0</span>
+            <span ref={countRef}>{reduced ? data.units : 0}</span>
             <span className="st-card-unit">unit</span>
           </p>
           <dl className="st-card-grid">

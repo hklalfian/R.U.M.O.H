@@ -49,7 +49,9 @@ Status:
 
 ## Gerak
 
-MOTION 1: hanya transisi hover/fokus dan buka-tutup dialog. Tidak ada animasi berulang atau parallax. `prefers-reduced-motion` dimatikan.
+MOTION 1 untuk antarmuka aplikasi: hanya transisi hover/fokus dan buka-tutup dialog, tanpa animasi berulang.
+
+Beranda memakai satu pengecualian terarah: scroll story kanvas di `components/ScrollStory.tsx` (MOTION 2, hanya di beranda). Gerak sepenuhnya digerakkan posisi scroll, tanpa loop waktu; peta dan angka berasal dari data Neon. Pada `prefers-reduced-motion: reduce`, cerita berhenti menjadi animasi dan tampil sebagai bagian statis berurutan.
 
 ## Aksesibilitas
 

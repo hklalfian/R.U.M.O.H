@@ -333,9 +333,39 @@ dialog.dialog::backdrop {
   pointer-events: none;
 }
 
+/* Contrast scrims: paper wash behind the hero on the clip, dark bands behind beat text. */
+.st-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.st-scrim-hero {
+  background: linear-gradient(90deg, rgba(247, 241, 227, 0.97) 0%, rgba(247, 241, 227, 0.92) 40%, rgba(247, 241, 227, 0) 78%);
+}
+
+.st-scrim-beat {
+  background: linear-gradient(
+    180deg,
+    rgba(10, 24, 18, 0.88) 0%,
+    rgba(10, 24, 18, 0.8) 15%,
+    rgba(10, 24, 18, 0.68) 26%,
+    rgba(10, 24, 18, 0.28) 40%,
+    rgba(10, 24, 18, 0) 50%,
+    rgba(10, 24, 18, 0) 54%,
+    rgba(10, 24, 18, 0.34) 66%,
+    rgba(10, 24, 18, 0.7) 78%,
+    rgba(10, 24, 18, 0.88) 92%,
+    rgba(10, 24, 18, 0.92) 100%
+  );
+}
+
 .st-layer {
   position: absolute;
   inset: 0;
+  z-index: 2;
   pointer-events: none;
   visibility: hidden;
   will-change: transform, opacity;
@@ -374,6 +404,14 @@ dialog.dialog::backdrop {
   max-width: 34rem;
   font-size: clamp(1rem, 1.35vw, 1.2rem);
   line-height: 1.5;
+  color: var(--color-muted);
+}
+
+.st-credit {
+  margin-top: 0.75rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   color: var(--color-muted);
 }
 
@@ -618,7 +656,8 @@ dialog.dialog::backdrop {
   .st-track {
     height: auto !important;
   }
-  .st-video {
+  .st-video,
+  .st-scrim {
     display: none;
   }
   .st-stage {

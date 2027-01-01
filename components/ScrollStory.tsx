@@ -206,24 +206,22 @@ function drawCurtain(ctx: CanvasRenderingContext2D, w: number, h: number, sp: nu
 
 /* The video world sits under HTML text; the canvas only draws the map beat and the closing curtain. */
 function drawStory(ctx: CanvasRenderingContext2D, w: number, h: number, sp: number, data: StoryData): void {
-  if (sp >= MAP_IN && sp < MAP_FULL) {
-    drawMap(ctx, w, h, MAP_IN, data);
+  if (sp < MAP_IN) return;
+  drawMap(ctx, w, h, sp, data);
+  if (sp < MAP_FULL) {
     const open = ease(seg(sp, MAP_IN, MAP_FULL));
     // Paper outside an arch that grows to fill the screen, so the map opens through a pinto aceh.
+    // archPath starts its own path, so the screen rect is added after it for the evenodd clip.
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(-w, -h, w * 3, h * 3);
     archPath(ctx, w / 2, h * 0.5, w * (0.25 + open * 1.7), h * (0.3 + open * 1.8));
+    ctx.rect(-w, -h, w * 3, h * 3);
     ctx.clip("evenodd");
     ctx.fillStyle = PAPER;
     ctx.fillRect(-w, -h, w * 3, h * 3);
     ctx.restore();
     return;
   }
-  if (sp >= 0.56) {
-    drawMap(ctx, w, h, sp, data);
-    drawCurtain(ctx, w, h, sp);
-  }
+  drawCurtain(ctx, w, h, sp);
 }
 
 export function ScrollStory() {
@@ -238,6 +236,8 @@ export function ScrollStory() {
   const videoRefs = useRef<Record<ClipKey, HTMLVideoElement | null>>({ ext: null, door: null, corridor: null, room: null, aerial: null });
   const heroRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
+  const heroScrimRef = useRef<HTMLDivElement>(null);
+  const beatScrimRef = useRef<HTMLDivElement>(null);
   const interiorRef = useRef<HTMLDivElement>(null);
   const corridorRef = useRef<HTMLDivElement>(null);
   const roomRef = useRef<HTMLDivElement>(null);
@@ -365,6 +365,16 @@ export function ScrollStory() {
         hintRef.current.style.opacity = String(o);
         showAway(hintRef.current, o <= 0.001);
       }
+      if (heroScrimRef.current) {
+        const o = 1 - ease(seg(sp, 0.03, 0.1));
+        heroScrimRef.current.style.opacity = String(o);
+        showAway(heroScrimRef.current, o <= 0.001);
+      }
+      if (beatScrimRef.current) {
+        const o = seg(sp, 0.08, 0.12) * (1 - seg(sp, 0.4, 0.46));
+        beatScrimRef.current.style.opacity = String(o);
+        showAway(beatScrimRef.current, o <= 0.001);
+      }
       if (interiorRef.current) {
         const inK = ease(seg(sp, 0.1, 0.15));
         const outK = ease(seg(sp, 0.15, 0.19));
@@ -478,11 +488,15 @@ export function ScrollStory() {
 
         <canvas ref={canvasRef} className="st-canvas" aria-hidden="true" />
 
+        <div ref={heroScrimRef} className="st-scrim st-scrim-hero" aria-hidden="true" />
+        <div ref={beatScrimRef} className="st-scrim st-scrim-beat" aria-hidden="true" />
+
         <div ref={heroRef} className="st-layer st-hero">
           <h1 id="st-judul" className="st-h1">
             Kamar mana yang kosong, kelihatan sampai nomor kamar
           </h1>
           <p className="st-sub">Peta unit kos, rumah sewa, dan penginapan di sekitar Kampus Unimal.</p>
+          <p className="st-credit">Visual: ilustrasi AI</p>
           <div className="st-hero-actions">
             <Link href="/cari" className="btn btn-primary no-underline">
               Cari kamar
@@ -504,17 +518,17 @@ export function ScrollStory() {
 
         <div ref={interiorRef} className="st-layer st-interior">
           <h2 className="st-h2">Masuk ke pinto aceh</h2>
-          <p className="st-label">Rumah Aceh dan kos-kosan di sekitar kampus, digambarkan ulang dengan AI.</p>
+          <p className="st-label">Ilustrasi AI, bukan foto rumah sebenarnya.</p>
         </div>
 
         <div ref={corridorRef} className="st-layer st-interior">
           <h2 className="st-h2">Satu lorong, banyak pintu</h2>
-          <p className="st-label">Tiap pintu punya nomor kamar dan statusnya sendiri.</p>
+          <p className="st-label">Tiap pintu punya nomor kamar dan statusnya sendiri. Ilustrasi AI, bukan foto listing.</p>
         </div>
 
         <div ref={roomRef} className="st-layer st-interior">
           <h2 className="st-h2">Tiap kamar punya nomor. Tiap nomor punya status</h2>
-          <p className="st-label">Kosong, terisi, dipesan, atau belum dicek.</p>
+          <p className="st-label">Kosong, terisi, dipesan, atau belum dicek. Ilustrasi AI, bukan foto kamar sebenarnya.</p>
         </div>
 
         <div ref={mapRef} className="st-layer st-map">

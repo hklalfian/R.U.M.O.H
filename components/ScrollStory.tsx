@@ -13,7 +13,7 @@ const BRASS_DARK = "#7a5a12";
 const RED = "#b02a1e";
 const SANS = "'Plus Jakarta Sans Variable', system-ui, -apple-system, sans-serif";
 
-type ClipKey = "ext" | "door" | "corridor" | "room" | "aerial";
+type ClipKey = "ext" | "door" | "corridor" | "room" | "aerial" | "map";
 
 interface Beat {
   key: ClipKey;
@@ -29,7 +29,8 @@ const BEATS: Beat[] = [
   { key: "door", src: "/story/door.mp4", poster: "/story/door.jpg", from: 0.09, to: 0.18 },
   { key: "corridor", src: "/story/corridor.mp4", poster: "/story/corridor.jpg", from: 0.18, to: 0.29 },
   { key: "room", src: "/story/room.mp4", poster: "/story/room.jpg", from: 0.29, to: 0.4 },
-  { key: "aerial", src: "/story/aerial.mp4", poster: "/story/aerial.jpg", from: 0.4, to: 0.52 },
+  { key: "aerial", src: "/story/aerial.mp4", poster: "/story/aerial.jpg", from: 0.4, to: 0.46 },
+  { key: "map", src: "/story/map.mp4", poster: "/story/map.jpg", from: 0.46, to: 0.78 },
 ];
 
 const MAP_IN = 0.46;
@@ -68,111 +69,185 @@ function archPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: numb
   ctx.closePath();
 }
 
-function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, sp: number, data: StoryData): void {
-  ctx.fillStyle = PAPER;
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawMapSheet(ctx: CanvasRenderingContext2D, w: number, h: number, sp: number, data: StoryData): void {
+  // Paper wash keeps the text readable; the AI aerial clip stays visible through the middle and right.
+  const wash = ctx.createLinearGradient(0, 0, w, 0);
+  wash.addColorStop(0, "rgba(247,241,227,0.92)");
+  wash.addColorStop(0.34, "rgba(247,241,227,0.72)");
+  wash.addColorStop(0.6, "rgba(247,241,227,0.34)");
+  wash.addColorStop(1, "rgba(247,241,227,0.42)");
+  ctx.fillStyle = wash;
   ctx.fillRect(-w, -h, w * 3, h * 3);
 
-  const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, h * 0.2, w * 0.5, h * 0.5, w * 0.8);
-  vig.addColorStop(0, "rgba(255,252,245,0.55)");
-  vig.addColorStop(1, "rgba(222,212,191,0.5)");
-  ctx.fillStyle = vig;
+  const band = ctx.createLinearGradient(0, 0, 0, h);
+  band.addColorStop(0, "rgba(247,241,227,0.86)");
+  band.addColorStop(0.22, "rgba(247,241,227,0)");
+  band.addColorStop(0.74, "rgba(247,241,227,0)");
+  band.addColorStop(1, "rgba(247,241,227,0.9)");
+  ctx.fillStyle = band;
   ctx.fillRect(-w, -h, w * 3, h * 3);
 
-  const s = Math.min(w / 13, h / 8.4);
-  const u = ease(seg(sp, 0.42, 0.78));
+  const a = data.campus.reuleut;
+  const b = data.campus.bukitindah;
+  const spanKm = Math.hypot(b.x - a.x, b.y - a.y);
+  const s = Math.min(w / 13, h / 8.4, (w - 48) / (spanKm + 6));
+  const u = ease(seg(sp, 0.5, 0.74));
+  // Room for both campuses on a phone, with a gentle drift toward Bukit Indah as the beat advances.
   const center = {
-    x: lerp(data.campus.reuleut.x, data.campus.bukitindah.x, u),
-    y: lerp(data.campus.reuleut.y, data.campus.bukitindah.y, u),
+    x: lerp((a.x + b.x) / 2 - (b.x - a.x) * 0.12, (a.x + b.x) / 2, u),
+    y: lerp((a.y + b.y) / 2 - (b.y - a.y) * 0.12, (a.y + b.y) / 2, u),
   };
   const screenX = (wx: number) => w / 2 + (wx - center.x) * s;
   const screenY = (wy: number) => h / 2 - (wy - center.y) * s;
 
-  // Strait of Malacca: north-east of the campus line, drawn in world coordinates so it pans with the map.
+  // Grid in world coordinates, 1 km per cell, drawn faintly over the aerial clip.
+  const left = center.x - w / (2 * s) - 1;
+  const right = center.x + w / (2 * s) + 1;
+  const top = center.y + h / (2 * s) + 1;
+  const bottom = center.y - h / (2 * s) - 1;
   ctx.save();
+  ctx.strokeStyle = "rgba(122,90,18,0.2)";
+  ctx.lineWidth = 1;
   ctx.beginPath();
-  const coast: [number, number][] = [
-    [-10, 8.8],
-    [-4, 6.2],
-    [0, 4.6],
-    [4, 2.6],
-    [8, 0.6],
-    [14, -2.2],
-  ];
-  ctx.moveTo(screenX(coast[0][0]), screenY(coast[0][1]));
-  for (let i = 1; i < coast.length; i += 1) {
-    const [px, py] = coast[i - 1];
-    const [cx, cy] = coast[i];
-    ctx.quadraticCurveTo(screenX((px + cx) / 2), screenY((py + cy) / 2 + 0.35), screenX(cx), screenY(cy));
+  for (let gx = Math.floor(left); gx <= Math.ceil(right); gx += 1) {
+    ctx.moveTo(screenX(gx), screenY(top));
+    ctx.lineTo(screenX(gx), screenY(bottom));
   }
-  ctx.lineTo(screenX(14), screenY(14));
-  ctx.lineTo(screenX(-10), screenY(14));
-  ctx.closePath();
-  ctx.fillStyle = "#d5e4de";
-  ctx.fill();
-  ctx.strokeStyle = "rgba(29,74,56,0.3)";
-  ctx.lineWidth = 2;
+  for (let gy = Math.floor(bottom); gy <= Math.ceil(top); gy += 1) {
+    ctx.moveTo(screenX(left), screenY(gy));
+    ctx.lineTo(screenX(right), screenY(gy));
+  }
   ctx.stroke();
   ctx.restore();
 
-  for (const [key, label, count] of [
-    ["reuleut", "Kampus Unimal Reuleut", data.reuleutCount],
-    ["bukitindah", "Kampus Unimal Bukit Indah", data.bukitindahCount],
+  // Dashed route between the two campuses, drawn on as the beat advances.
+  const route = ease(seg(sp, 0.5, 0.66));
+  if (route > 0) {
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2 + Math.max(1.6, data.radiusKm * 0.55);
+    const steps = 40;
+    ctx.save();
+    ctx.strokeStyle = BRASS_DARK;
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([9, 8]);
+    ctx.lineDashOffset = -sp * 240;
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    for (let i = 0; i <= Math.round(steps * route); i += 1) {
+      const k = i / steps;
+      const qx = (1 - k) * (1 - k) * a.x + 2 * (1 - k) * k * mx + k * k * b.x;
+      const qy = (1 - k) * (1 - k) * a.y + 2 * (1 - k) * k * my + k * k * b.y;
+      if (i === 0) ctx.moveTo(screenX(qx), screenY(qy));
+      else ctx.lineTo(screenX(qx), screenY(qy));
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  const fontLabel = `700 ${w < 620 ? 13 : 15}px ${SANS}`;
+  const fontSmall = `600 ${w < 620 ? 11 : 12}px ${SANS}`;
+  const pulse = seg(sp, 0.52, 0.78) * 2.4;
+  const ripple = pulse - Math.floor(pulse);
+
+  for (const [key, label, count, delay] of [
+    ["reuleut", "Kampus Unimal Reuleut", data.reuleutCount, 0],
+    ["bukitindah", "Kampus Unimal Bukit Indah", data.bukitindahCount, 0.03],
   ] as const) {
     const c = data.campus[key];
     const cx = screenX(c.x);
     const cy = screenY(c.y);
-    const open = ease(seg(sp, 0.46 + (key === "bukitindah" ? 0.03 : 0), 0.53 + (key === "bukitindah" ? 0.03 : 0)));
+    const open = ease(seg(sp, 0.47 + delay, 0.54 + delay));
     if (open <= 0) continue;
-    const r = data.radiusKm * s * open;
-    ctx.globalAlpha = open;
-    ctx.strokeStyle = "rgba(122,90,18,0.55)";
-    ctx.lineWidth = 1.6;
+    if (cx < -30 || cx > w + 30 || cy < -30 || cy > h + 30) continue;
+    const r = data.radiusKm * s * (0.5 + 0.5 * open);
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(122,90,18,0.62)";
+    ctx.lineWidth = 1.8;
     ctx.setLineDash([7, 6]);
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
 
+    // Expanding ripple rings, driven by scroll progress so they stay deterministic.
+    ctx.strokeStyle = `rgba(176,42,30,${(1 - ripple) * 0.55 * open})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 9 + ripple * 26, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const pop = 0.5 + 0.5 * open;
     ctx.fillStyle = RED;
     ctx.beginPath();
-    ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 8 * pop, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = SURFACE;
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    ctx.fillStyle = INK;
+    // Chip behind the label keeps it legible over the aerial photo.
+    ctx.font = fontLabel;
+    const lw = ctx.measureText(label).width;
+    ctx.font = fontSmall;
+    const sw = ctx.measureText(`${count} listing`).width;
+    const cw = Math.max(lw, sw) + 20;
+    const chipX = clamp01((cx - cw / 2 - 8) / Math.max(1, w - cw - 16)) * Math.max(0, w - cw - 16) + cw / 2 + 8;
+    const chipY = cy + 16 + 44 > h - 8 ? cy - 60 : cy + 16;
+    ctx.globalAlpha = open;
+    ctx.fillStyle = "rgba(255,252,245,0.92)";
+    roundRect(ctx, chipX - cw / 2, chipY, cw, 44, 9);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(122,90,18,0.45)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
-    ctx.font = `700 ${w < 620 ? 13 : 15}px ${SANS}`;
-    ctx.fillText(label, cx, cy + 16);
+    ctx.fillStyle = INK;
+    ctx.font = fontLabel;
+    ctx.fillText(label, chipX, chipY + 5);
     ctx.fillStyle = BRASS_DARK;
-    ctx.font = `600 ${w < 620 ? 11 : 12}px ${SANS}`;
-    ctx.fillText(`${count} listing`, cx, cy + 34);
-    ctx.globalAlpha = 1;
+    ctx.font = fontSmall;
+    ctx.fillText(`${count} listing`, chipX, chipY + 23);
+    ctx.restore();
   }
 
-  data.points.forEach((pt) => {
-    const order = (pt.x + 5) / 11.5;
-    const k = ease(seg(sp, 0.47 + order * 0.045, 0.5 + order * 0.045));
-    if (k <= 0) return;
+  data.points.forEach((pt, index) => {
+    const order = clamp01((pt.x + 6) / 12);
+    const start = 0.49 + order * 0.06 + (index % 5) * 0.004;
+    const raw = seg(sp, start, start + 0.05);
+    if (raw <= 0) return;
+    const k = 1 - (1 - raw) * (1 - raw) * (1 - raw);
+    const breathe = 0.85 + 0.15 * Math.sin((sp * 140 + index * 1.7) % (Math.PI * 2));
     const px = screenX(pt.x);
     const py = screenY(pt.y);
     if (px < -20 || px > w + 20 || py < -20 || py > h + 20) return;
-    ctx.globalAlpha = k;
+    ctx.save();
+    ctx.globalAlpha = k * 0.9;
     ctx.fillStyle = pt.side === "reuleut" ? GREEN : pt.side === "bukitindah" ? BRASS_DARK : "#8f8167";
     ctx.beginPath();
-    ctx.arc(px, py, 4.4 * (0.6 + 0.4 * k), 0, Math.PI * 2);
+    ctx.arc(px, py, 4.6 * breathe * (0.5 + 0.5 * k), 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = SURFACE;
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.6;
     ctx.stroke();
+    ctx.restore();
   });
-  ctx.globalAlpha = 1;
 
   const dim = seg(sp, 0.72, 0.78);
   if (dim > 0) {
-    ctx.fillStyle = `rgba(247,241,227,${0.86 * dim})`;
+    ctx.fillStyle = `rgba(247,241,227,${0.9 * dim})`;
     ctx.fillRect(-w, -h, w * 3, h * 3);
   }
 }
@@ -204,23 +279,31 @@ function drawCurtain(ctx: CanvasRenderingContext2D, w: number, h: number, sp: nu
   ctx.restore();
 }
 
-/* The video world sits under HTML text; the canvas only draws the map beat and the closing curtain. */
+/* The video world sits under HTML text; the canvas opens the pinto arch onto the map clip and draws the schematic overlay. */
 function drawStory(ctx: CanvasRenderingContext2D, w: number, h: number, sp: number, data: StoryData): void {
   if (sp < MAP_IN) return;
-  drawMap(ctx, w, h, sp, data);
   if (sp < MAP_FULL) {
     const open = ease(seg(sp, MAP_IN, MAP_FULL));
-    // Paper outside an arch that grows to fill the screen, so the map opens through a pinto aceh.
+    const aw = w * (0.24 + open * 1.7);
+    const ah = h * (0.32 + open * 1.8);
+    // Paper outside an arch hole that grows to fill the screen, revealing the AI aerial map clip inside.
     // archPath starts its own path, so the screen rect is added after it for the evenodd clip.
     ctx.save();
-    archPath(ctx, w / 2, h * 0.5, w * (0.25 + open * 1.7), h * (0.3 + open * 1.8));
+    archPath(ctx, w / 2, h * 0.5, aw, ah);
     ctx.rect(-w, -h, w * 3, h * 3);
     ctx.clip("evenodd");
     ctx.fillStyle = PAPER;
     ctx.fillRect(-w, -h, w * 3, h * 3);
     ctx.restore();
+    ctx.save();
+    archPath(ctx, w / 2, h * 0.5, aw, ah);
+    ctx.strokeStyle = `rgba(122,90,18,${0.8 - open * 0.55})`;
+    ctx.lineWidth = Math.max(2, w * 0.004);
+    ctx.stroke();
+    ctx.restore();
     return;
   }
+  drawMapSheet(ctx, w, h, sp, data);
   drawCurtain(ctx, w, h, sp);
 }
 
@@ -233,7 +316,7 @@ export function ScrollStory() {
   const trackRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const videoRefs = useRef<Record<ClipKey, HTMLVideoElement | null>>({ ext: null, door: null, corridor: null, room: null, aerial: null });
+  const videoRefs = useRef<Record<ClipKey, HTMLVideoElement | null>>({ ext: null, door: null, corridor: null, room: null, aerial: null, map: null });
   const heroRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
   const heroScrimRef = useRef<HTMLDivElement>(null);
@@ -305,6 +388,7 @@ export function ScrollStory() {
         if (!el) continue;
         const active = p >= beat.from && p < beat.to;
         el.style.visibility = active ? "visible" : "hidden";
+        el.style.opacity = beat.key === "map" ? String(1 - ease(seg(p, 0.72, 0.78))) : "1";
         if (!active) continue;
         if (el.readyState < 1) continue;
         const span = el.duration - 0.08;
@@ -339,6 +423,10 @@ export function ScrollStory() {
       sy += (pointer.y - sy) * 0.06;
 
       syncVideos(sp);
+      const mapVideo = videoRefs.current.map;
+      if (mapVideo) {
+        mapVideo.style.transform = sp >= MAP_IN && sp < 0.78 ? `scale(1.06) translate3d(${sx * -18}px, ${sy * -12}px, 0)` : "";
+      }
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const cw = canvas.width;
@@ -534,8 +622,8 @@ export function ScrollStory() {
         <div ref={mapRef} className="st-layer st-map">
           <h2 className="st-h2">Dua kampus, dua kantong hunian</h2>
           <p className="st-label">
-            Reuleut {data.reuleutCount} listing · Bukit Indah {data.bukitindahCount} listing · {data.unlocated} listing belum ada koordinat. Peta skematik dari
-            koordinat publik, bukan skala jalan.
+            Reuleut {data.reuleutCount} listing · Bukit Indah {data.bukitindahCount} listing · {data.unlocated} listing belum ada koordinat. Titik dari
+            koordinat publik, bukan skala jalan. Latar udara ilustrasi AI.
           </p>
         </div>
 

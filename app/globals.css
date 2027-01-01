@@ -331,6 +331,8 @@ dialog.dialog::backdrop {
   object-fit: cover;
   visibility: hidden;
   pointer-events: none;
+  transition: opacity 0.15s linear;
+  will-change: transform, opacity;
 }
 
 /* Contrast scrims: paper wash behind the hero on the clip, dark bands behind beat text. */

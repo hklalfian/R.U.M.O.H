@@ -48,7 +48,7 @@ export default function TentangPage() {
             "Penanda syariah adalah isian pemilik yang belum diverifikasi admin, bukan fatwa atau sertifikasi.",
             "Daftar hunian di sekitar Kampus Unimal Reuleut dan Bukit Indah berasal dari riset sumber publik (Google Maps, iklan, artikel, grup Facebook) per 31 Desember 2026. Pemilik belum mengonfirmasi ketersediaan atau harga terbaru; status kamar ditandai belum dikonfirmasi.",
             "Cap Gampong belum ada verifikasi keuchik sungguhan untuk listing hasil riset ini.",
-            "Lima klip video di beranda adalah ilustrasi buatan AI, bukan foto rumah, kamar, atau lokasi listing sebenarnya.",
+            "Enam klip video di beranda (termasuk latar udara pada babak peta) adalah ilustrasi buatan AI, bukan foto rumah, kamar, atau lokasi listing sebenarnya. Titik dan angka pada peta berasal dari koordinat dan data listing, bukan dari gambar AI.",
           ].map((item) => (
             <li key={item} className="flex items-start gap-2 text-sm">
               <span className="mt-0.5 text-brass"><IconWarning size={16} /></span>

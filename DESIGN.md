@@ -51,7 +51,7 @@ Status:
 
 MOTION 1 untuk antarmuka aplikasi: hanya transisi hover/fokus dan buka-tutup dialog, tanpa animasi berulang.
 
-Beranda memakai satu pengecualian terarah: scroll story di `components/ScrollStory.tsx` (MOTION 2, hanya di beranda). Lima klip video hasil AI (rumah Aceh, pinto aceh, lorong kos, kamar, udara kampus) di-scrub oleh posisi scroll, tanpa autoplay dan tanpa loop waktu; peta dan angka berasal dari data Neon. Pada `prefers-reduced-motion: reduce`, klip disembunyikan dan cerita tampil sebagai bagian statis berurutan.
+Beranda memakai satu pengecualian terarah: scroll story di `components/ScrollStory.tsx` (MOTION 2, hanya di beranda). Enam klip video hasil AI (rumah Aceh, pinto aceh, lorong kos, kamar, udara kampus, dan latar udara peta) di-scrub oleh posisi scroll, tanpa autoplay dan tanpa loop waktu. Babak peta membuka klip udara lewat lengkung pinto aceh, lalu menimpa peta skematik (grid 1 km, rute kampus, cincin radius, titik listing) yang digambar canvas dari data Neon. Pada `prefers-reduced-motion: reduce`, klip disembunyikan dan cerita tampil sebagai bagian statis berurutan.
 
 Klip di `public/story/` dibuat lewat ZSky (gambar lalu animasi gambar, 5 detik, 1280×720) dan di-encode ulang `scripts/encode-story.sh`: H.264 24 fps, tanpa audio, keyframe tiap 0,5 detik (`-g 12`, `-bf 0`), `+faststart`, plus poster JPEG. Sumber mentah `.raw.mp4` dan `.webp` ada di `cache/story-raw/` (tidak ikut deploy).
 

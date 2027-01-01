@@ -318,12 +318,19 @@ dialog.dialog::backdrop {
   background: #dfe8e0;
 }
 
-.st-canvas {
+.st-canvas,
+.st-video {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+}
+
+.st-video {
+  object-fit: cover;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .st-layer {
@@ -610,6 +617,9 @@ dialog.dialog::backdrop {
 @media (prefers-reduced-motion: reduce) {
   .st-track {
     height: auto !important;
+  }
+  .st-video {
+    display: none;
   }
   .st-stage {
     position: relative !important;

@@ -5,46 +5,37 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { buildStoryData, type StoryData } from "@/lib/story";
 
-const ROOM_STATUS = [
-  { number: "101", status: "available", label: "Kosong" },
-  { number: "102", status: "occupied", label: "Terisi" },
-  { number: "103", status: "available", label: "Kosong" },
-  { number: "104", status: "known", label: "Belum dicek" },
-  { number: "105", status: "reserved", label: "Dipesan" },
-  { number: "106", status: "soon", label: "Segera kosong" },
-  { number: "201", status: "occupied", label: "Terisi" },
-  { number: "202", status: "available", label: "Kosong" },
-  { number: "203", status: "occupied", label: "Terisi" },
-  { number: "204", status: "available", label: "Kosong" },
-  { number: "205", status: "known", label: "Belum dicek" },
-  { number: "206", status: "available", label: "Kosong" },
-  { number: "301", status: "available", label: "Kosong" },
-  { number: "302", status: "available", label: "Kosong" },
-  { number: "303", status: "reserved", label: "Dipesan" },
-  { number: "304", status: "occupied", label: "Terisi" },
-  { number: "305", status: "available", label: "Kosong" },
-  { number: "306", status: "known", label: "Belum dicek" },
-] as const;
-
-type RoomStatus = (typeof ROOM_STATUS)[number]["status"];
-
-const STATUS_FILL: Record<RoomStatus, { bg: string; fg: string; line: string; dashed?: boolean }> = {
-  available: { bg: "#e2f0e7", fg: "#17553a", line: "#2f7d5b" },
-  soon: { bg: "#e3eef6", fg: "#1b4f75", line: "#2e6b99" },
-  reserved: { bg: "#f7ecd3", fg: "#6e4a00", line: "#a87b1e" },
-  occupied: { bg: "#f6e1de", fg: "#86221b", line: "#b03a30" },
-  known: { bg: "#fffcf5", fg: "#5b5347", line: "#8f8167", dashed: true },
-};
-
 const INK = "#1d1b17";
 const PAPER = "#f7f1e3";
 const SURFACE = "#fffcf5";
 const GREEN = "#1d4a38";
-const GREEN_DARK = "#143528";
-const BRASS = "#c9a44c";
 const BRASS_DARK = "#7a5a12";
 const RED = "#b02a1e";
 const SANS = "'Plus Jakarta Sans Variable', system-ui, -apple-system, sans-serif";
+
+type ClipKey = "ext" | "door" | "corridor" | "room" | "aerial";
+
+interface Beat {
+  key: ClipKey;
+  src: string;
+  poster: string;
+  from: number;
+  to: number;
+}
+
+/* Scroll progress windows for each generated clip. Each clip scrubs 0 to 1 across its window. */
+const BEATS: Beat[] = [
+  { key: "ext", src: "/story/ext-01.mp4", poster: "/story/ext-01.jpg", from: 0, to: 0.09 },
+  { key: "door", src: "/story/door.mp4", poster: "/story/door.jpg", from: 0.09, to: 0.18 },
+  { key: "corridor", src: "/story/corridor.mp4", poster: "/story/corridor.jpg", from: 0.18, to: 0.29 },
+  { key: "room", src: "/story/room.mp4", poster: "/story/room.jpg", from: 0.29, to: 0.4 },
+  { key: "aerial", src: "/story/aerial.mp4", poster: "/story/aerial.jpg", from: 0.4, to: 0.52 },
+];
+
+const MAP_IN = 0.46;
+const MAP_FULL = 0.56;
+const DATA_IN = 0.77;
+const CLOSE_IN = 0.94;
 
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
@@ -77,266 +68,6 @@ function archPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: numb
   ctx.closePath();
 }
 
-/* Exterior: a rumah Aceh under a pale sky. The camera pushes through its arched door. */
-function drawExterior(ctx: CanvasRenderingContext2D, w: number, h: number, sp: number): { doorX: number; doorY: number; doorW: number; doorH: number } {
-  const narrow = w < 900;
-  const u = narrow ? w / 640 : Math.min(w / 1280, h / 760);
-  const groundY = h * 0.8;
-  const floorY = h * 0.66;
-  const houseX = w * (narrow ? 0.56 : 0.8);
-  const doorX = houseX;
-  const doorY = floorY - 62 * u;
-  const doorW = 70 * u;
-  const doorH = 124 * u;
-  // Straight side walls reach above the stage top once zoom >= 10*doorY/doorH,
-  // so the arch clip covers every corner before the exterior hands over to the interior.
-  const cover =
-    Math.max(
-      (2 * doorX) / doorW,
-      (2 * (w - doorX)) / doorW,
-      (10 * doorY) / doorH,
-      (2 * (h - doorY)) / doorH,
-    ) + 0.4;
-
-  const zoom = 1 + (cover - 1) * ease(seg(sp, 0.05, 0.27));
-
-  ctx.save();
-  ctx.translate(doorX, doorY);
-  ctx.scale(zoom, zoom);
-  ctx.translate(-doorX, -doorY);
-
-  const sky = ctx.createLinearGradient(0, -h, 0, groundY + 120 * u);
-  sky.addColorStop(0, "#dfe8e0");
-  sky.addColorStop(0.55, "#eef0e6");
-  sky.addColorStop(1, PAPER);
-  ctx.fillStyle = sky;
-  ctx.fillRect(-w * 2, -h * 2, w * 5, h * 6);
-
-  const sunX = houseX + w * 0.16;
-  const sunR = Math.max(w, h) * 0.32;
-  const sun = ctx.createRadialGradient(sunX, h * 0.2, 10, sunX, h * 0.2, sunR);
-  sun.addColorStop(0, "rgba(255,214,140,0.55)");
-  sun.addColorStop(1, "rgba(255,214,140,0)");
-  ctx.fillStyle = sun;
-  ctx.fillRect(-w * 2, -h * 2, w * 5, h * 5);
-
-  // Far ridge.
-  ctx.fillStyle = "#cddccf";
-  ctx.beginPath();
-  ctx.moveTo(-w, groundY);
-  ctx.lineTo(-w, h * 0.63);
-  ctx.bezierCurveTo(-w * 0.2, h * 0.56, w * 0.2, h * 0.68, w * 0.55, h * 0.6);
-  ctx.bezierCurveTo(w * 0.8, h * 0.55, w * 1.3, h * 0.63, w * 2, h * 0.6);
-  ctx.lineTo(w * 2, groundY);
-  ctx.closePath();
-  ctx.fill();
-
-  // Near ridge.
-  ctx.fillStyle = "#b4cab8";
-  ctx.beginPath();
-  ctx.moveTo(-w, groundY);
-  ctx.lineTo(-w, h * 0.7);
-  ctx.bezierCurveTo(w * 0.1, h * 0.64, w * 0.3, h * 0.73, w * 0.6, h * 0.7);
-  ctx.bezierCurveTo(w * 0.95, h * 0.67, w * 1.4, h * 0.74, w * 2, h * 0.71);
-  ctx.lineTo(w * 2, groundY);
-  ctx.closePath();
-  ctx.fill();
-
-  // Mist bands drift with scroll position only.
-  for (let i = 0; i < 3; i += 1) {
-    const drift = Math.sin(sp * 26 + i * 1.7) * w * 0.04;
-    ctx.fillStyle = "rgba(255,255,255,0.34)";
-    ctx.beginPath();
-    ctx.ellipse(w * (0.28 + i * 0.24) + drift, h * (0.6 + i * 0.05), w * 0.18, h * 0.032, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Ground.
-  ctx.fillStyle = "#9db9a7";
-  ctx.fillRect(-w, groundY, w * 3, h);
-  ctx.strokeStyle = "rgba(29,74,56,0.25)";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-w, groundY + 1);
-  ctx.lineTo(w * 2, groundY + 1);
-  ctx.stroke();
-
-  // Stilts.
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = Math.max(1.5, 3 * u);
-  ctx.fillStyle = GREEN_DARK;
-  for (let i = -3; i <= 3; i += 1) {
-    const x = houseX + i * 52 * u;
-    ctx.fillRect(x - 5 * u, floorY, 10 * u, groundY - floorY);
-    ctx.strokeRect(x - 5 * u, floorY, 10 * u, groundY - floorY);
-  }
-
-  // Body.
-  const bodyTop = floorY - 122 * u;
-  ctx.fillStyle = GREEN;
-  ctx.beginPath();
-  ctx.roundRect(houseX - 186 * u, bodyTop, 372 * u, 122 * u, 4 * u);
-  ctx.fill();
-  ctx.stroke();
-
-  // Floor beam.
-  ctx.fillStyle = BRASS;
-  ctx.fillRect(houseX - 196 * u, floorY - 6 * u, 392 * u, 8 * u);
-  ctx.strokeRect(houseX - 196 * u, floorY - 6 * u, 392 * u, 8 * u);
-
-  // Horned roof.
-  ctx.fillStyle = GREEN_DARK;
-  ctx.beginPath();
-  ctx.moveTo(houseX - 252 * u, bodyTop + 14 * u);
-  ctx.quadraticCurveTo(houseX - 236 * u, bodyTop - 72 * u, houseX - 208 * u, bodyTop - 96 * u);
-  ctx.quadraticCurveTo(houseX - 150 * u, bodyTop - 46 * u, houseX, bodyTop - 58 * u);
-  ctx.quadraticCurveTo(houseX + 150 * u, bodyTop - 46 * u, houseX + 208 * u, bodyTop - 96 * u);
-  ctx.quadraticCurveTo(houseX + 236 * u, bodyTop - 72 * u, houseX + 252 * u, bodyTop + 14 * u);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.strokeStyle = BRASS;
-  ctx.lineWidth = Math.max(1.2, 2.5 * u);
-  ctx.beginPath();
-  ctx.moveTo(houseX - 208 * u, bodyTop - 96 * u);
-  ctx.quadraticCurveTo(houseX - 150 * u, bodyTop - 46 * u, houseX, bodyTop - 58 * u);
-  ctx.quadraticCurveTo(houseX + 150 * u, bodyTop - 46 * u, houseX + 208 * u, bodyTop - 96 * u);
-  ctx.stroke();
-
-  // Windows.
-  for (const sx of [-120, 120]) {
-    ctx.fillStyle = "#e7bd64";
-    ctx.beginPath();
-    ctx.roundRect(houseX + sx * u - 22 * u, bodyTop + 26 * u, 44 * u, 50 * u, 3 * u);
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = Math.max(1.2, 2.5 * u);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(houseX + sx * u, bodyTop + 26 * u);
-    ctx.lineTo(houseX + sx * u, bodyTop + 76 * u);
-    ctx.moveTo(houseX + sx * u - 22 * u, bodyTop + 51 * u);
-    ctx.lineTo(houseX + sx * u + 22 * u, bodyTop + 51 * u);
-    ctx.stroke();
-  }
-
-  // Door arch with warm interior light.
-  archPath(ctx, doorX, doorY, doorW, doorH);
-  const doorGlow = ctx.createLinearGradient(0, doorY - doorH / 2, 0, doorY + doorH / 2);
-  doorGlow.addColorStop(0, "#f6e3b8");
-  doorGlow.addColorStop(1, BRASS);
-  ctx.fillStyle = doorGlow;
-  ctx.fill();
-  ctx.strokeStyle = BRASS;
-  ctx.lineWidth = Math.max(2, 4 * u);
-  ctx.stroke();
-  ctx.strokeStyle = "rgba(29,27,23,0.35)";
-  ctx.lineWidth = Math.max(1, 1.5 * u);
-  ctx.beginPath();
-  ctx.moveTo(doorX - 17 * u, doorY - 30 * u);
-  ctx.lineTo(doorX - 17 * u, doorY + 62 * u);
-  ctx.moveTo(doorX + 17 * u, doorY - 30 * u);
-  ctx.lineTo(doorX + 17 * u, doorY + 62 * u);
-  ctx.stroke();
-
-  ctx.restore();
-  return { doorX, doorY, doorW: doorW * zoom, doorH: doorH * zoom };
-}
-
-/* Interior: a three-floor unit map with numbered rooms. Illustrative and labelled in HTML. */
-function drawInterior(ctx: CanvasRenderingContext2D, w: number, h: number, sp: number): void {
-  const bg = ctx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, "#102c20");
-  bg.addColorStop(1, GREEN_DARK);
-  ctx.fillStyle = bg;
-  ctx.fillRect(-w, -h, w * 3, h * 3);
-
-  // Pinto-aceh arch rows drift with scroll.
-  const tile = Math.max(64, Math.min(96, w / 12));
-  const shift = (sp * 220) % tile;
-  ctx.strokeStyle = "rgba(201,164,76,0.13)";
-  ctx.lineWidth = 1.5;
-  for (let row = -1; row < Math.ceil(h / tile) + 2; row += 1) {
-    for (let col = -1; col < Math.ceil(w / tile) + 2; col += 1) {
-      const x = col * tile + (row % 2 ? tile / 2 : 0) + 20;
-      const y = row * tile + shift - 20;
-      archPath(ctx, x, y, tile * 0.66, tile * 0.8);
-      ctx.stroke();
-    }
-  }
-
-  const narrow = w < 620;
-  const cols = narrow ? 3 : 6;
-  const gap = narrow ? 8 : 10;
-  const padX = narrow ? 18 : Math.max(40, w * 0.045);
-  const maxCell = narrow ? 150 : 118;
-  const cellW = Math.min(maxCell, (w - padX * 2 - gap * (cols - 1)) / cols);
-  const cellH = narrow ? 62 : 74;
-  const rows = Math.ceil(ROOM_STATUS.length / cols);
-  const gridW = cols * cellW + gap * (cols - 1);
-  const startX = (w - gridW) / 2;
-  const rowH = cellH + gap;
-  const startY = h * 0.54 - (rows * rowH - gap) / 2;
-
-  const zoom = lerp(1.16, 1, ease(seg(sp, 0.2, 0.42)));
-  ctx.save();
-  ctx.translate(w / 2, h * 0.54);
-  ctx.scale(zoom, zoom);
-  ctx.translate(-w / 2, -h * 0.54);
-
-  ROOM_STATUS.forEach((room, index) => {
-    const row = Math.floor(index / cols);
-    const col = index % cols;
-    const k = ease(seg(sp, 0.28 + index * 0.004, 0.33 + index * 0.004));
-    if (k <= 0) return;
-    const x = startX + col * (cellW + gap);
-    const y = startY + row * rowH;
-    const style = STATUS_FILL[room.status];
-
-    ctx.save();
-    ctx.globalAlpha = k;
-    ctx.translate(x + cellW / 2, y + cellH / 2);
-    ctx.scale(0.9 + 0.1 * k, 0.9 + 0.1 * k);
-    ctx.translate(-cellW / 2, -cellH / 2);
-
-    ctx.fillStyle = style.bg;
-    ctx.beginPath();
-    ctx.roundRect(0, 0, cellW, cellH, 7);
-    ctx.fill();
-    ctx.strokeStyle = style.line;
-    ctx.lineWidth = 2;
-    ctx.setLineDash(style.dashed ? [6, 4] : []);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    ctx.fillStyle = style.fg;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.font = `600 ${cellW < 100 ? 19 : 22}px ${SANS}`;
-    ctx.fillText(room.number, cellW / 2, cellH * 0.4);
-    ctx.font = `500 ${cellW < 100 ? 9.5 : 11}px ${SANS}`;
-    ctx.fillText(room.label, cellW / 2, cellH * 0.72);
-    ctx.restore();
-  });
-
-  if (!narrow) {
-    const labelX = startX + gridW + 18;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = BRASS;
-    ctx.font = `600 15px ${SANS}`;
-    for (let row = 0; row < rows; row += 1) {
-      const floor = 3 - row;
-      const k = ease(seg(sp, 0.28 + row * 0.024, 0.34 + row * 0.024));
-      if (k <= 0 || floor < 1) continue;
-      ctx.globalAlpha = k;
-      ctx.fillText(`Lantai ${floor}`, labelX, startY + row * rowH + cellH / 2);
-    }
-    ctx.globalAlpha = 1;
-  }
-  ctx.restore();
-}
-
 function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, sp: number, data: StoryData): void {
   ctx.fillStyle = PAPER;
   ctx.fillRect(-w, -h, w * 3, h * 3);
@@ -348,7 +79,7 @@ function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, sp: number
   ctx.fillRect(-w, -h, w * 3, h * 3);
 
   const s = Math.min(w / 13, h / 8.4);
-  const u = ease(seg(sp, 0.55, 0.8));
+  const u = ease(seg(sp, 0.42, 0.78));
   const center = {
     x: lerp(data.campus.reuleut.x, data.campus.bukitindah.x, u),
     y: lerp(data.campus.reuleut.y, data.campus.bukitindah.y, u),
@@ -359,7 +90,6 @@ function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, sp: number
   // Strait of Malacca: north-east of the campus line, drawn in world coordinates so it pans with the map.
   ctx.save();
   ctx.beginPath();
-  ctx.moveTo(screenX(-10), screenY(8.8));
   const coast: [number, number][] = [
     [-10, 8.8],
     [-4, 6.2],
@@ -384,7 +114,6 @@ function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, sp: number
   ctx.stroke();
   ctx.restore();
 
-  const alive = ease(seg(sp, 0.5, 0.56));
   for (const [key, label, count] of [
     ["reuleut", "Kampus Unimal Reuleut", data.reuleutCount],
     ["bukitindah", "Kampus Unimal Bukit Indah", data.bukitindahCount],
@@ -392,7 +121,7 @@ function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, sp: number
     const c = data.campus[key];
     const cx = screenX(c.x);
     const cy = screenY(c.y);
-    const open = ease(seg(sp, 0.5 + (key === "bukitindah" ? 0.03 : 0), 0.57 + (key === "bukitindah" ? 0.03 : 0)));
+    const open = ease(seg(sp, 0.46 + (key === "bukitindah" ? 0.03 : 0), 0.53 + (key === "bukitindah" ? 0.03 : 0)));
     if (open <= 0) continue;
     const r = data.radiusKm * s * open;
     ctx.globalAlpha = open;
@@ -425,7 +154,7 @@ function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, sp: number
 
   data.points.forEach((pt) => {
     const order = (pt.x + 5) / 11.5;
-    const k = ease(seg(sp, 0.505 + order * 0.045, 0.53 + order * 0.045));
+    const k = ease(seg(sp, 0.47 + order * 0.045, 0.5 + order * 0.045));
     if (k <= 0) return;
     const px = screenX(pt.x);
     const py = screenY(pt.y);
@@ -441,65 +170,59 @@ function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, sp: number
   });
   ctx.globalAlpha = 1;
 
-  const dim = seg(sp, 0.74, 0.8);
+  const dim = seg(sp, 0.72, 0.78);
   if (dim > 0) {
     ctx.fillStyle = `rgba(247,241,227,${0.86 * dim})`;
     ctx.fillRect(-w, -h, w * 3, h * 3);
   }
 }
 
+function drawCurtain(ctx: CanvasRenderingContext2D, w: number, h: number, sp: number): void {
+  const close = ease(seg(sp, CLOSE_IN, 0.997));
+  if (close <= 0) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-w, -h, w * 3, h * 3);
+  if (close < 0.995) {
+    const holeW = w * (1 - close);
+    const holeH = h * (1 - close);
+    const cx = w / 2;
+    const cy = h * 0.5;
+    const l = cx - holeW / 2;
+    const r = cx + holeW / 2;
+    const top = cy - holeH / 2;
+    const bottom = cy + holeH / 2;
+    ctx.moveTo(l, bottom);
+    ctx.lineTo(l, cy - holeH * 0.1);
+    ctx.quadraticCurveTo(l, top, cx, top);
+    ctx.quadraticCurveTo(r, top, r, cy - holeH * 0.1);
+    ctx.lineTo(r, bottom);
+    ctx.closePath();
+  }
+  ctx.fillStyle = PAPER;
+  ctx.fill("evenodd");
+  ctx.restore();
+}
+
+/* The video world sits under HTML text; the canvas only draws the map beat and the closing curtain. */
 function drawStory(ctx: CanvasRenderingContext2D, w: number, h: number, sp: number, data: StoryData): void {
-  if (sp < 0.28) {
-    const door = drawExterior(ctx, w, h, sp);
-    if (sp > 0.19) {
-      ctx.save();
-      archPath(ctx, door.doorX, door.doorY, door.doorW, door.doorH);
-      ctx.clip();
-      drawInterior(ctx, w, h, sp);
-      ctx.restore();
-    }
-    return;
-  }
-
-  if (sp < 0.56) {
-    drawInterior(ctx, w, h, sp);
-    const open = ease(seg(sp, 0.5, 0.56));
-    if (open > 0) {
-      ctx.save();
-      archPath(ctx, w / 2, h * 0.5, w * (0.25 + open * 1.7), h * (0.3 + open * 1.8));
-      ctx.clip();
-      drawMap(ctx, w, h, sp, data);
-      ctx.restore();
-    }
-    return;
-  }
-
-  drawMap(ctx, w, h, sp, data);
-
-  const close = ease(seg(sp, 0.94, 0.997));
-  if (close > 0) {
+  if (sp >= MAP_IN && sp < MAP_FULL) {
+    drawMap(ctx, w, h, MAP_IN, data);
+    const open = ease(seg(sp, MAP_IN, MAP_FULL));
+    // Paper outside an arch that grows to fill the screen, so the map opens through a pinto aceh.
     ctx.save();
     ctx.beginPath();
     ctx.rect(-w, -h, w * 3, h * 3);
-    if (close < 0.995) {
-      const holeW = w * (1 - close);
-      const holeH = h * (1 - close);
-      const cx = w / 2;
-      const cy = h * 0.5;
-      const l = cx - holeW / 2;
-      const r = cx + holeW / 2;
-      const top = cy - holeH / 2;
-      const bottom = cy + holeH / 2;
-      ctx.moveTo(l, bottom);
-      ctx.lineTo(l, cy - holeH * 0.1);
-      ctx.quadraticCurveTo(l, top, cx, top);
-      ctx.quadraticCurveTo(r, top, r, cy - holeH * 0.1);
-      ctx.lineTo(r, bottom);
-      ctx.closePath();
-    }
+    archPath(ctx, w / 2, h * 0.5, w * (0.25 + open * 1.7), h * (0.3 + open * 1.8));
+    ctx.clip("evenodd");
     ctx.fillStyle = PAPER;
-    ctx.fill("evenodd");
+    ctx.fillRect(-w, -h, w * 3, h * 3);
     ctx.restore();
+    return;
+  }
+  if (sp >= 0.56) {
+    drawMap(ctx, w, h, sp, data);
+    drawCurtain(ctx, w, h, sp);
   }
 }
 
@@ -512,9 +235,12 @@ export function ScrollStory() {
   const trackRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const videoRefs = useRef<Record<ClipKey, HTMLVideoElement | null>>({ ext: null, door: null, corridor: null, room: null, aerial: null });
   const heroRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
   const interiorRef = useRef<HTMLDivElement>(null);
+  const corridorRef = useRef<HTMLDivElement>(null);
+  const roomRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const dataHeadRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -538,6 +264,8 @@ export function ScrollStory() {
     if (!track || !stage || !canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+
+    const videos = BEATS.map((beat) => ({ beat, el: videoRefs.current[beat.key] }));
 
     let raf = 0;
     let sp = -1;
@@ -572,6 +300,20 @@ export function ScrollStory() {
       if (el) el.style.visibility = away ? "hidden" : "visible";
     };
 
+    const syncVideos = (p: number) => {
+      for (const { beat, el } of videos) {
+        if (!el) continue;
+        const active = p >= beat.from && p < beat.to;
+        el.style.visibility = active ? "visible" : "hidden";
+        if (!active) continue;
+        if (el.readyState < 1) continue;
+        const span = el.duration - 0.08;
+        if (!(span > 0)) continue;
+        const target = clamp01((p - beat.from) / (beat.to - beat.from)) * span;
+        if (Math.abs(el.currentTime - target) > 0.04) el.currentTime = target;
+      }
+    };
+
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       if (!visible) {
@@ -596,19 +338,23 @@ export function ScrollStory() {
       sx += (pointer.x - sx) * 0.06;
       sy += (pointer.y - sy) * 0.06;
 
+      syncVideos(sp);
+
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const cw = canvas.width;
       const ch = canvas.height;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, cw, ch);
-      ctx.save();
-      ctx.scale(dpr, dpr);
-      ctx.translate(sx * 14 * dpr, sy * 10 * dpr);
-      drawStory(ctx, stage.clientWidth, stage.clientHeight, sp, dataRef.current);
-      ctx.restore();
+      if (sp >= MAP_IN) {
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.translate(sx * 8 * dpr, sy * 6 * dpr);
+        drawStory(ctx, stage.clientWidth, stage.clientHeight, sp, dataRef.current);
+        ctx.restore();
+      }
 
       if (heroRef.current) {
-        const h = ease(seg(sp, 0.02, 0.1));
+        const h = ease(seg(sp, 0.02, 0.09));
         heroRef.current.style.transform = `translate3d(${-sx * 12}px, ${-h * 80 - sy * 6}px, 0) scale(${1 + h * 0.05})`;
         heroRef.current.style.opacity = String(1 - h);
         heroRef.current.style.filter = h > 0.01 ? `blur(${h * 12}px)` : "none";
@@ -620,23 +366,39 @@ export function ScrollStory() {
         showAway(hintRef.current, o <= 0.001);
       }
       if (interiorRef.current) {
-        const inK = ease(seg(sp, 0.27, 0.33));
-        const outK = ease(seg(sp, 0.46, 0.52));
+        const inK = ease(seg(sp, 0.1, 0.15));
+        const outK = ease(seg(sp, 0.15, 0.19));
         const o = inK * (1 - outK);
         interiorRef.current.style.opacity = String(o);
         interiorRef.current.style.transform = `translate3d(0, ${(1 - inK) * 26 - outK * 40}px, 0)`;
         showAway(interiorRef.current, o <= 0.001);
       }
+      if (corridorRef.current) {
+        const inK = ease(seg(sp, 0.19, 0.23));
+        const outK = ease(seg(sp, 0.26, 0.3));
+        const o = inK * (1 - outK);
+        corridorRef.current.style.opacity = String(o);
+        corridorRef.current.style.transform = `translate3d(0, ${(1 - inK) * 26 - outK * 40}px, 0)`;
+        showAway(corridorRef.current, o <= 0.001);
+      }
+      if (roomRef.current) {
+        const inK = ease(seg(sp, 0.3, 0.34));
+        const outK = ease(seg(sp, 0.37, 0.41));
+        const o = inK * (1 - outK);
+        roomRef.current.style.opacity = String(o);
+        roomRef.current.style.transform = `translate3d(0, ${(1 - inK) * 26 - outK * 40}px, 0)`;
+        showAway(roomRef.current, o <= 0.001);
+      }
       if (mapRef.current) {
-        const inK = ease(seg(sp, 0.54, 0.6));
-        const outK = ease(seg(sp, 0.74, 0.79));
+        const inK = ease(seg(sp, 0.55, 0.6));
+        const outK = ease(seg(sp, 0.72, 0.76));
         const o = inK * (1 - outK);
         mapRef.current.style.opacity = String(o);
         mapRef.current.style.transform = `translate3d(0, ${(1 - inK) * 26 - outK * 40}px, 0)`;
         showAway(mapRef.current, o <= 0.001);
       }
       if (dataHeadRef.current) {
-        const inK = ease(seg(sp, 0.77, 0.83));
+        const inK = ease(seg(sp, DATA_IN, 0.82));
         const outK = ease(seg(sp, 0.9, 0.935));
         const o = inK * (1 - outK);
         dataHeadRef.current.style.opacity = String(o);
@@ -697,6 +459,23 @@ export function ScrollStory() {
   return (
     <section ref={trackRef} className="st-track" aria-labelledby="st-judul">
       <div ref={stageRef} className="st-stage">
+        {BEATS.map((beat) => (
+          <video
+            key={beat.key}
+            ref={(el) => {
+              videoRefs.current[beat.key] = el;
+            }}
+            className="st-video"
+            src={beat.src}
+            poster={beat.poster}
+            muted
+            playsInline
+            preload="auto"
+            tabIndex={-1}
+            aria-hidden="true"
+          />
+        ))}
+
         <canvas ref={canvasRef} className="st-canvas" aria-hidden="true" />
 
         <div ref={heroRef} className="st-layer st-hero">
@@ -724,8 +503,18 @@ export function ScrollStory() {
         </div>
 
         <div ref={interiorRef} className="st-layer st-interior">
+          <h2 className="st-h2">Masuk ke pinto aceh</h2>
+          <p className="st-label">Rumah Aceh dan kos-kosan di sekitar kampus, digambarkan ulang dengan AI.</p>
+        </div>
+
+        <div ref={corridorRef} className="st-layer st-interior">
+          <h2 className="st-h2">Satu lorong, banyak pintu</h2>
+          <p className="st-label">Tiap pintu punya nomor kamar dan statusnya sendiri.</p>
+        </div>
+
+        <div ref={roomRef} className="st-layer st-interior">
           <h2 className="st-h2">Tiap kamar punya nomor. Tiap nomor punya status</h2>
-          <p className="st-label">Ilustrasi peta unit, bukan data kamar sebenarnya</p>
+          <p className="st-label">Kosong, terisi, dipesan, atau belum dicek.</p>
         </div>
 
         <div ref={mapRef} className="st-layer st-map">
